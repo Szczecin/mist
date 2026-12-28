@@ -1,0 +1,242 @@
+# Mist
+
+面向 Windows 的轻量代理客户端（Go + sing-box），用于**授权范围内的出口检测对照测试**：支持 Clash 订阅（VLESS / AnyTLS / Trojan）、Global / Rule / Direct 模式、TUN（IPv4 + IPv6、DNS 劫持、路由排除、DoH via node）、多配置方案、Stealth 指纹（默认 `chrome159` uTLS，订阅拉取同样伪装 Chrome 159 HTTP/2）、订阅分组（select / url-test / fallback / load-balance）、GEOSITE / GEOIP / 逻辑规则、节点暴露面审计、WebDAV 加密备份、深链导入、中英文界面与系统托盘。**所有有网络副作用的功能默认关闭。**
+
+> 仅用于自有实验网段 / 受控出口，对自有检测设备做识别能力验证。不要在未授权的网络使用。
+
+## 快速开始（Windows 10/11 x64）
+
+```powershell
+# 1. 构建（需要 Go 1.27+，Windows）
+.\build.cmd                  # 产物: .\mist.exe
+
+# 2. 运行
+.\mist.exe                   # 无控制台窗口，自动打开 Chrome/Edge app 窗口
+.\mist.exe --no-open         # 后台启动，浏览器访问 UI（端口默认随机，见日志/配置）
+```
+
+- **TUN 模式**需要管理员权限，并把 [Wintun 0.14.1 amd64](https://www.wintun.net/builds/) 的 `wintun.dll` 放在 `mist.exe` 同目录（仓库不包含该 DLL）。
+- UI 端口与混合代理端口在新安装时随机分配（20000–45000）；已有配置保持原端口。`--ui-port` / `--mixed-port` 可覆盖。
+- 数据目录 `%APPDATA%\Mist`（可用 `--home <dir>` 或 `MIST_HOME` 指定）；`config.json` 与 `profiles/*.json` 使用 Windows DPAPI 密封，`ui.token` 为当次 UI 令牌（退出即删）。
+- 退出请用 UI 的 **Quit** 或托盘 Exit（停止隧道并恢复系统代理）；进程异常退出后，下次启动会清理残留的本地代理设置。
+
+## 测试
+
+```powershell
+.\test.cmd
+# 等价于:
+go vet -tags "with_utls with_clash_api" .
+go test -tags "with_utls with_clash_api" -count=1 ./...
+```
+
+测试覆盖：配置/TUN 选项、指纹模板校验、订阅 URL 策略、旧版明文迁移删除、DPAPI 密封存储、WebDAV 加密备份与 HTTPS 限制、Script 沙箱、暴露面审计与本地 TLS 检查、headless 服务模式安全（UI token/CSP/Origin/Host/script 禁用）、订阅拉取（Chrome H2 首帧/头部顺序/连接复用、gzip/br/zstd/deflate、HTTP/HTTPS/SOCKS5 代理）。联网测试（`TestSubscriptionLiveNetwork`）默认跳过，设 `MIST_LIVE_TEST=1` 开启。
+
+## 主要能力
+
+- **默认本地静默**：无遥测、无更新检查、无后台流量；手动更新订阅、UI 路由规则/分组/策略、节点高级编辑、测速、系统代理（备份/恢复 WinINet 注册表）、托盘与退出清理。
+- **TUN**：IPv4 `172.19.0.1/30` + 可选 IPv6 `fd7a:9c2b:4e11::1/126`、`auto_route` / `strict_route` / `stack` / `mtu`、默认排除私网/CGNAT/链路本地/组播、随机化并持久化的 TUN 接口名；DNS 劫持后经所选节点的 **DoH (1.1.1.1:443)** 解析。
+- **Stealth**：全局/单节点 TLS 指纹（`chrome159` 默认，另有 `chrome120` / `firefox120` / `safari16` / `360` / `qq` 等）、TLS 分片、record 分片、ALPN 覆盖；忽略订阅方 `client-fingerprint`。订阅拉取与隧道节点均使用 chrome159 uTLS；订阅拉取复刻 Chrome 159 HTTP/2 帧序列与头部顺序并保持连接复用、支持 HTTP/HTTPS/SOCKS5 代理。
+- **多配置 / 导入**：Profile 下拉管理、`mist://` 深链（可选注册）、剪贴板导入、节点高级参数编辑与改名、WebDAV（可选口令 AES-256-GCM 加密，非 loopback 强制 https）、多语言界面。
+- **安全**：本地 API 令牌（URL fragment 交付）、Host/Origin 校验、CSP/COOP/CORP/Permissions-Policy、32 MiB 请求体上限、DPAPI 静态加密、订阅 URL 强制 https（loopback 例外）、服务模式禁止 Script 且从 `C:\ProgramData\<service>\` 保护目录（SYSTEM/Administrators ACL）运行、暴露面审计（端口/SNI 复用/证书/TLS 检查）。
+- **对照文档**：`COMPARISON.md` 记录与 Clash Verge Rev 2.6.0 / clash-verge-service-ipc 2.8.2 / mihomo 1.19.35 的源码级比对结论；`SECURITY.md` 为安全设计摘要；下文为按日期累积的详细实现记录。
+
+## 许可
+
+GPL-3.0-or-later（因依赖并内嵌 GPL 的 sing-box），见 `LICENSE`、`NOTICE`、`THIRD_PARTY_NOTICES.md`；`third_party/sing-box` 为带本地补丁的 sing-box v1.14.11（补丁说明见 `third_party/README.md`）。`wintun.dll` 不随仓库分发，其许可见 `wintun-LICENSE.txt`。
+
+## 隐匿设计（相对 Clash Verge / mihomo 被识别点）
+
+## 隐匿设计（相对 Clash Verge / mihomo 被识别点）
+
+| Clash Verge 侧特征 | Mist 的处理 |
+|---|---|
+| 订阅 UA `clash-verge/v2.6.0`、`clash.meta` | 都不用；默认 Chrome 风格 UA（可改） |
+| 周期订阅更新、GitHub silent updater、mihomo 版本/GeoSite 下载 | 默认全无（自动更新/Clash API/WebDAV 均需手动开启） |
+| 默认端口 7897/9097 | 17891/17890，仅 127.0.0.1 |
+| mihomo uTLS `chrome` = Chrome 133 模板；Reality 无 X25519MLKEM768 | 自建 `chrome159`：X25519MLKEM768、ML-DSA（0x0904–0x0906）、0xca34 扩展、ALPS、ECH grease、GREASE、19 扩展、h2/http1.1 |
+| 订阅 `client-fingerprint` 决定指纹 | 忽略订阅值，所有出站统一 chrome159 |
+
+实测：真实订阅 147 节点（75 VLESS Reality + 72 AnyTLS），Global/Rule 均通 204；Rule 模式 1030 条规则、11 个 select 组，跳过 `GEOSITE=2, GEOIP=1`，gstatic 204 用时 2.26s；Clash API `/connections` 计数随流量增长（down 127 / up 91）；WebDAV/分组/系统代理/测速均已用 mock 或真实节点验证。
+
+## 实现 / 构建
+
+- Go 1.27.5 + `sing-box v1.14.11` 库，标签 `with_utls with_clash_api`，`-H=windowsgui`
+- `third_party/sing-box` 本地补丁：`mist_chrome159.go`、`utls_client.go`、`reality_client.go`（chrome159 spec）
+- 主要代码：`main.go` `server.go` `core.go` `routing.go` `profile.go` `subscription.go` `tester.go` `traffic.go` `webdav.go` `sysproxy_windows.go` `config.go` `web/index.html`
+- 重新编译：`build.cmd`
+
+## 未实现 / 已知限制
+
+- **Script（JS 覆写）未实现**；Merge 只提供 Extra rules 追加，不做完整 YAML merge
+- **Windows 服务模式**未实现（无 service/守护进程安装）
+- TUN 未在本机实测，需要 wintun.dll 与管理员权限，且没有配套的 DNS 劫持/fake-ip 配置，实际使用前需自行验证
+- Rule 模式不支持 `GEOSITE / GEOIP / AND-OR-NOT / PROCESS-PATH` 等；缺 GEOSITE,CN 会让国内域名落到 MATCH（可加 Extra rules 手工补）
+- proxy-groups 仅按 select 语义解析（url-test/fallback/load-balance 只取第一项）
+- 测速仍为每节点临时 sing-box HTTP GET（非 URLTest 组）
+- 节点侧元数据改不了：74/75 个 Reality 用 `www.apple.com` SNI 指向机场主机、非标端口仍在
+- 订阅拉取是 Go 标准库 TLS、默认直连；`chrome159` 绑定 Chrome 159 结构
+
+## 2026-12-28 更新
+
+- **UI 重做**（设计规范见 `DESIGN.md`）：Ink rail + Paper/Slate 工作区，单一朱红信号色、硬边阴影、等宽标签、无紫色渐变/毛玻璃。新增 Logs 弹窗、LAN 地址提示、last error 提示、Direct 模式、Clash API secret 显示。页脚按钮固定可见。
+- **稳定性修复**：
+  - 之前任何设置保存（包括换主题）都会无脑重启 sing-box —— 现在只在核心相关项变化时重启（端口 / TUN / Clash API / 规则模式 Extra rules / LAN / LAN 认证）。
+  - 重启失败会回滚到上一份可用配置；对端口释放竞争做 bind 重试（最多 6 次退避）。
+  - `last_error` 显示在侧栏红框；新增 Core logs 查看器（`%APPDATA%\Mist\core.log`）。
+  - 状态接口 `/api/state` 改为需要 token（无 token 返回 403）。
+- **Allow LAN**：Settings 可开，监听 `0.0.0.0`；侧栏显示本机可用 LAN 地址（如 `192.168.0.149:17891`）；支持可选用户名/密码（HTTP Proxy-Authorization / SOCKS5 auth；实测 无凭据=407、正确=200、错误=407）。默认关闭。
+- **补齐项**：Direct 模式；Start with Windows（HKCU Run，`exe --silent`）；Connect on launch（`--silent` 下自动启动隧道）；Logs；Clash API secret 可供 metacubexd/yacd 连接。以上均默认关闭。
+- 仍缺：多订阅配置管理、Merge/Script(JS)、托盘/快捷键、URL scheme 导入、proxy-group 的 url-test/fallback/load-balance 语义、TUN 实测（wintun/管理员）、Windows 服务模式。
+
+## 2026-12-28 · 方向 A（操作台账）落地
+
+按 `DESIGN.md` 重做 UI（亮色为默认）：
+
+- 左侧 264px 面板（非墨色栏），冷调灰绿画布 `#F2F4F2` + 白面板 + 松绿主色 `#1D6A5A`，暗色为独立冷墨绿配色；无奶油色/朱红/硬边偏移阴影/编号 eyebrow/全大写等宽标签/中点分隔。
+- 节点从双列卡片改为**台账列表**：协议 / 节点（含 Reality with Vision 等副信息）/ Endpoint / Latency / 测速按钮；列对齐、等宽数字；选中有背景 + 3px 左条；1024px 以下 Endpoint 折进节点副信息，760px 以下侧栏折叠到顶部。
+- Rule/Direct 模式不再显示误导性的 `Selected` 节点，改为 `Policy`（Group policies / Direct outbound）；Rule 模式节点行不高亮，点击提示去 Global 模式或编辑 group policies。
+- 订阅 URL 默认打码（`https://host/••••••••/clash`），聚焦输入框临时显示，眼睛按钮固定显示；Clash API secret 仅只读显示并带复制按钮。
+- Settings 改为 5 个 tab（Core / Network & LAN / Rule mode / Backup / Appearance），带标签关联、就地错误提示、Save 进行中状态、Tab 焦点陷阱与关闭还原焦点；Esc 可关。
+- 节点列表 listbox 语义：roving tabindex + ArrowUp/Down/Home/End + Enter/Space；所有交互元素统一 `:focus-visible`；高对比度 token（全部文本 ≥4.5:1，见 DESIGN.md）。
+- 动效 token 化（120/180/220ms、ease / ease-out），移除 `transition: all` 与 hover 位移；加 `prefers-reduced-motion` 与 `hover: none` 门控；modal 打开无动画残留。
+- Logs 抽屉样式更新；`#settings` / `#logs` hash 可直接打开对应弹窗（调试/截图用）。
+
+## 2026-12-28 · 系统托盘与退出清理
+
+- 新增通知区域图标（`fyne.io/systray`，图标运行时生成 16/32px ICO：松绿圆角块 + 白色雾线 + 琥珀点）。
+- 关闭 UI 窗口后 Mist 继续在托盘运行；右键菜单：状态行（只读，如 `Connected on 127.0.0.1:17891` / `Start failed: …`）、`Open Mist`、`Start proxy` / `Stop proxy`（随状态切换）、`System proxy` 复选（仅运行时可用）、`Exit Mist`；左键单击托盘图标也会打开窗口。
+- 再次运行 `mist.exe`（单实例）会直接唤起已有窗口，不会起第二个进程/第二个托盘图标。
+- **退出清理统一走一个 quit 入口**（托盘 Exit、UI Quit、`/api/quit`、SIGTERM 信号）：`stopCore()` 关闭 sing-box（监听端口与连接全部结束）、停止 traffic 轮询、恢复 Windows 系统代理（读 `sysproxy_backup.json` 写回原值并删除备份），然后 `systray.Quit()` 退出消息循环，进程结束。
+- 实测：mock 订阅启动 → `System proxy` 开启后注册表 `1/127.0.0.1:17991`、生成 backup → `/api/quit` → 进程退出、注册表恢复 `0/127.0.0.1:7897`、backup 删除；启动日志出现 `tray icon starting`、退出日志出现 `Mist exited`。
+
+## 2026-12-28 · 设计参考与功能增补（Connections / Import / Group Fastest）
+
+- 新增 `design-refs/`（只读文档快照）：anthropics frontend-design、no-slop-ui（含 banned-patterns / review-checklist）、emil skills（cheatsheet / design-eng / improve-animations / RULES）、impeccable、design-anti-slop、ui-ux-pro-max、no-slop-design、hallmark。**只拷贝 markdown，无脚本/hook/可执行文件**；来源与许可见 `design-refs/README.md`。上游带 hooks/脚本的仓库（taste-skill、impeccable scripts、ui-ux-pro-max tools、no-slop-design scripts、hallmark scripts、affectui npx）未安装、未运行。
+- 按 no-slop-ui banned-patterns / review-checklist 继续收紧 UI：
+  - 订阅 URL 默认打码；proxy 地址改为按钮，点击复制；
+  - 搜索框增加清除按钮，`/` 或 `Ctrl+K` 聚焦搜索，`Esc` 清空搜索；
+  - 最小字号抬到 11–12px；表格/行/按钮/弹窗遵守 6–10px 圆角、无玻璃/渐变/glow/hover 位移；
+  - 节点详情去掉中点分隔符（`Reality with Vision`、`TLS with padding`）。
+- 新功能：
+  - **Active connections 弹窗**（需开启 Clash API）：通过本地 Clash API `GET /connections` 展示主机、网络/类型、链路、命中规则、起止时间、上下行；每 2 秒刷新；`Close all connections` 调 `DELETE /connections`。
+  - **Import share links or YAML**：粘贴 `vless://` / `anytls://` / `trojan://` 链接（纯文本或 base64）或 Clash YAML，`POST /api/import` 替换当前 profile；若当前为 Rule 模式且导入内容无规则则退回 Global；导入前清空测速结果。
+  - **Groups 的 Fastest 按钮**：对某 group 的所有节点成员发起一次批量测速（用户点击才触发，无后台任务），完成后自动选中最低延迟成员；按 Save policies 生效。
+- 已实测：导入 base64 链接得到 2 节点；导入 YAML 得到节点/组；Clash API 下 `/api/connections` 返回结构、`/api/connections/close` 返回 ok；urltest 与截图已核对。
+
+## 2026-12-28 · 大版本：多配置 / 高级规则 / 高级节点 / Stealth / 中文界面
+
+- **多配置方案**：`%APPDATA%\Mist\profiles\<id>.json` + config 里的 `profiles` 索引；旧 `profile.json` / `nodes.json` 自动迁移为 default。侧栏 Profile 下拉 + 新建（远程订阅 / 粘贴链接）+ 重命名 + 删除；每个配置独立保存选择节点、分组策略、额外规则、UA/URL。`/api/profiles/{create,select,rename,delete}`。
+- **URL scheme / 剪贴板 / 深链**：`mist://install-config?url=<订阅地址>`、`mist://import?text=<链接或 base64/YAML>`，以及直接 `vless://` / `anytls://` / `trojan://` 命令行参数；已有实例运行时通过本机 API 转发。Settings → 网络与局域网可注册/移除 `mist://` 协议处理程序（HKCU）。导入弹窗支持「从剪贴板粘贴」。
+- **分组类型**：`select` → sing-box selector；`url-test` → 原生 sing-box urltest（自动测速）；`fallback` / `load-balance` → selector + 后台 GroupMonitor（按组 interval≥60s 用真实 HTTP 探测选首个/轮换健康成员，变更后重建隧道）；分组弹窗对自动组只读；手动 Fastest 仅 select 组可用。
+- **单节点高级编辑**：顶部「编辑节点」弹窗：Server/Port/SNI、UUID/Flow/Network/Reality 公钥与 short ID、密码、Skip cert verify、ALPN、指纹覆盖（含 chrome159 / uTLS 模板）、TLS fragment / record_fragment。`GET /api/node?name=`、`POST /api/node/update`。
+- **GEOSITE / GEOIP / 逻辑规则**：支持 AND / OR / NOT（含嵌套）映射为 sing-box logical rule；GEOSITE/GEOIP 映射为本地 `.srs` rule-set；Rule mode 设置页显示所需规则集状态并可按需下载（jsDelivr 优先，raw GitHub 备用）到 `%APPDATA%\Mist\geo`；缺失时规则被跳过并计入 skipped。
+- **TUN + DNS 劫持配置**：TUN inbound 启用 `dns_mode: hijack`、`dns_address 172.19.0.2`；全局 DNS 为本地 + 经节点 TCP DNS（detour），路由前置 sniff + hijack-dns，`default_domain_resolver=dns-local`。配置已通过 sing-box schema 校验；**本机当前非管理员且无 wintun.dll，未做实际 TUN 启动验证**。
+- **Stealth 设置页**：全局默认 TLS 指纹（默认 chrome159，可选 chrome/firefox/safari/edge/ios/android/random/randomized）、TLS 分片、TLS record 分片、ALPN 覆盖；单节点可覆盖。支持 stealth ALPN 解析。
+- **中英文界面**：默认中文（zh），Settings → 外观可切 English；静态文本/占位符/title/aria-label/toast 走字典 + 动态模式翻译（applyLanguage），节点名保持原文。
+- 其它：proxy 地址点击复制、搜索 `/` 或 Ctrl+K + 清除按钮、Settings 新增 Stealth / 语言 / 地理规则下载 / URL 处理程序开关。
+- 实测：多配置创建/切换/重命名、空配置切换停止核心、节点编辑 GET/UPDATE、逻辑规则 + GEOSITE/GEOIP 下载 + Rule 模式启动 running、分组配置通过校验（select/urltest/fallback/loadbalance）、深链启动与第二实例转发、中文界面截图。
+- 未做/限制：Windows 服务模式、Script(JS)、真正的 TUN 运行验证（需管理员 + wintun.dll）、fallback/loadbalance 的监控仅在 Rule 模式且组存在时每 10s 检查到期组（会周期性真实探测，属自动组自身行为）；多配置的 WebDAV 只备份/恢复当前活动配置内容。
+
+## 2026-12-28 · 补齐未完成项：Script(JS) / Windows 服务 / WebDAV 全配置 / 节点改名
+
+- **Script（JS 覆写）**：Settings → Script（`#settings/script`），`function main(config) { … return config; }`。Goja 沙箱运行（3 秒上限、无网络/文件 API、无 require），在每次启动/重启前对当前 profile 的深拷贝执行；config 与 profile 同结构（nodes / groups / rules / rule_providers / proxy_providers / provider_nodes）。保存设置时先用当前 profile 试跑校验；脚本结果不写回存储的 profile。`script` 字段保存于 config 与 profile meta，`/api/settings` 接受 `script`。
+- **Windows 服务模式**：`mist.exe --install-service` / `--uninstall-service`（需管理员）注册自动启动的 `MistService`（LocalSystem），以 `--service --home <当前用户 %APPDATA%\Mist> --silent` 运行；`--service` 走 `golang.org/x/sys/windows/svc`，无托盘无浏览器，托管本机 UI 与（AutoConnect 时）核心；停止服务时关闭核心并退出。`--home <dir>` 可指定数据目录（优先级高于 `MIST_HOME`）。注意：服务以 LocalSystem 运行，系统代理 HKCU / 用户级注册表操作不会作用到当前桌面用户；托盘模式（Run 键）与服务工作模式二选一，避免争用 17890 UI 端口。
+  - 管理员实测（隔离 `--home`）：`--install-service` 退出码 0 → 服务 `RUNNING / AUTO_START / LocalSystem`、会话 0，`BINARY_PATH_NAME = mist.exe --service --home <dir> --silent`；UI 18080 返回 HTTP 200；AutoConnect 自动起核心（147 节点、Global 模式），经服务核心的本地代理 18392 访问 gstatic 返回 204；`sc stop` 后日志写 `Mist service stopped`；`--uninstall-service` 退出码 0，服务键删除、端口释放、进程退出。验证后已卸载，真实 `%APPDATA%\Mist` 未改动。
+- **WebDAV v2 全量备份**：备份 JSON `version: 2`，`profiles` map 包含所有配置方案内容，另含配置索引与设置；恢复时恢复配置方案列表与各方案内容，保留本机 `ui_port` / `mixed_port` / `auto_start` / `url_handler`，并强制关闭系统代理 / TUN / Clash API。
+- **节点改名**：编辑节点弹窗 Name 可改；`POST /api/node/update` 接受 `new_name`，同步更新所有 proxy-groups 成员、规则/Provider 节点目标和当前选择（含 `selected` 与 `group_selections`），重名拒绝。
+- **TUN + DNS 劫持实测通过**：从 wintun 官方 0.14.1 复制 `wintun.dll`（amd64，427,552 字节）与 `wintun-LICENSE.txt` 放到 `mist.exe` 同目录。以管理员运行（隔离 `--home`，复制真实订阅节点缓存）实测：TUN 启动成功（适配器 `Mist` / sing-tun Tunnel，172.19.0.1/30，默认路由切到 172.19.0.2）；绕过系统代理的 curl 走 TUN，出口 IP 从直连 `120.85.93.228`（CN/LAX）变为节点出口 `23.249.27.79`（SG/SIN）；`Resolve-DnsName example.com -Server 8.8.8.8` 与系统默认解析均成功（hijack-dns 生效）；core.log 出现 102 条 `inbound/tun[tun-in]`、无 ERROR；停止后适配器与路由完全恢复（默认路由回到 ifIndex 5 / 192.168.0.1，直连出口 IP 恢复）。非管理员下启动 TUN 返回 `configure tun interface: Access is denied` 并正确回滚（running=false、last_error 记录）。
+- **其它**：`#settings/<tab>` hash（如 `#settings/script`）可直接打开设置对应 tab；Settings 外观语言切换不重启核心。
+- 测试（隔离 `--home` 临时目录 + mock 订阅 / mock WebDAV）：
+  - Go 单测（临时文件已删除）：script 正常/语法错/无 main/无节点/返回 null/死循环 3 秒超时/空脚本 no-op；WebDAV v2 备份含 2 方案、跨机恢复保留本地端口并关闭危险开关；非管理员 `installMistService` 返回 `connect service manager (run as administrator): Access is denied.`；headless service 启动后 UI 可访问、`/api/state` 正常、stop 后释放端口并写日志 `Mist service stopped`。
+  - 端到端：`--home` 生效；远程订阅 3 节点/4 组/5 规则；非法脚本保存被拒（`script: main(config) must return the config object`）；合法脚本启动后 stored profile 仍 5 条规则而运行期 skipped 增加 `unresolved target=1`（证明脚本生效且不改存储）；清空脚本自动重启、skipped 恢复；TUN 启动失败与回滚；运行中切到空配置 → running=false 无报错，切回可启动；改名后分组成员/选择跟随、重名被拒、改名后 Rule 模式启动成功；第二配置（本地链接）创建、WebDAV 备份 3 方案、删除并改名后恢复出 3 方案且 active/内容/分组选择正确；中文/英文 `#settings/script`、`#settings/stealth`、主界面截图与 DOM 校验（JS 正常渲染 profile 下拉、编辑节点按钮、脚本面板）。
+- 安全加固：`validProfileID` 把 profile id 限制为 `[A-Za-z0-9_-]{1,64}` 并在 `profileDataPath` 统一校验；`webdavRestore` 丢弃非法 id，堵住被篡改的 config.json / WebDAV 备份借 `..` 越出 `profiles\` 目录读写（服务模式以 LocalSystem 运行时尤其关键）；已加单测（临时文件已删）并重建。
+- 仍未做：Script 的 TypeScript / 声明式 Merge 链；服务模式与托盘模式的互斥自动检测。
+
+## 2026-12-28 · 安全加固：UI token、静态加密、WebDAV、服务模式脚本、订阅拉取指纹
+
+- **UI token 不再出现在 HTML 里**：`GET /` 只返回静态页面；每次启动生成的新 token 写到 `%APPDATA%\Mist\ui.token`（进程退出/服务停止时删除，下次启动覆盖）。托盘打开窗口 / 单实例唤起 / `mist://` 深链转发都从该文件取 token；打开浏览器时用 URL fragment `#t=<token>` 传递（`openAppWindow`），页面读取后存 `sessionStorage` 并 `history.replaceState` 去掉 fragment；也可用 `#t=<token>&h=settings/script` 调试 hash。没有 token 的页面只显示“尚未连接到 Mist”的提示页（中英双语）。重载后 sessionStorage 的 token 失效会收到 403 并退回提示页。
+- **Web 服务加固**：所有响应加 `X-Content-Type-Options: nosniff`、`X-Frame-Options: DENY`、`Referrer-Policy: no-referrer`；HTML 加 CSP `default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`；请求 `Host` 必须是 `127.0.0.1` / `localhost` / `::1`，否则 403（防 DNS rebinding）。
+- **静态加密（DPAPI）**：`config.json` 与 `profiles/*.json` 写盘前用 Windows DPAPI（machine scope，前缀 `MISTSEAL1`）加密；旧明文 JSON 仍可读取，下次保存自动升级。同机托盘进程与 LocalSystem 服务都能解密（所以服务模式可用）；文件被拷到其他机器后无法解密。注意：同机且能读文件的进程仍可解密——目录 ACL 仍是主边界，这层主要防“明文落盘/被同步/被离线拷贝直接泄露”。
+- **WebDAV**：设置保存与请求时均校验，非 loopback 地址必须 `https://`（`127.0.0.1`/`localhost` 允许 http 供本地/测试）；备份支持可选口令，scrypt（N=32768, r=8, p=1）+ AES-256-GCM，上传内容前缀 `MISTDAV-ENC1:`；恢复时加密备份必须提供正确口令（缺失/错误均拒绝），旧版明文备份仍可用空口令恢复。UI Backup 页新增口令输入（不持久化，仅内存）。
+- **服务模式禁用 Script**：`runHeadlessService` 标记 `serviceMode`；`startCoreLocked` 在服务模式下不执行 `Script`（也不写回该字段），`applySettings` 忽略 script 修改并保留原存储值（供托盘模式使用）；`/api/state` 增加 `service_mode`，UI 在服务模式下禁用脚本输入框并显示提示。
+- **订阅拉取指纹对齐**：直接 HTTPS 拉取订阅改用与隧道节点相同的 `chrome159` uTLS ClientHello（`third_party/sing-box/common/tls` 导出 `MistChrome159Spec()`；`fetch_utls.go` 包装 `ConnectionState` 使 net/http 能识别 ALPN h2 并使用 HTTP/2）。单测抓包确认 ClientHello 1931 字节含 0xca34 扩展与 `h2/http1.1` ALPN；访问 `https://www.cloudflare.com/cdn-cgi/trace` 实测 `HTTP/2.0 status=200`。限制：若设置了 `HTTP_PROXY`/`HTTPS_PROXY` 环境变量，经 CONNECT 隧道的 HTTPS 请求不走 `DialTLSContext`，仍为 Go 标准库 TLS。
+- **测试（临时测试文件/目录已删除）**：Go 单测覆盖 DPAPI 密封/回退/明文旧文件、WebDAV 加密备份/错误口令/旧明文兼容/http 拒绝、ClientHello 抓包与公网 HTTPS/2、headless 服务模式下 token 文件/HTML 不含 token/坏 Host 403/CSP/无 token 403/script 忽略且能启动核心/token 停止后删除；端到端（隔离 `--home` + mock 订阅/WebDAV）验证 token 文件交付、无 token HTML、headers、Host 403、订阅创建、config/profile 密封且无明文订阅 URL/UUID/密码、WebDAV http 拒绝与加密/解密恢复、无 token 锁屏页与带 token 主界面（DOM + 截图）、退出删除 `ui.token`。
+
+## 2026-12-29 · 订阅拉取指纹补齐 / 名称与端口随机化 / 暴露面审计 / 探测间隔调优
+
+- **订阅拉取完整 Chrome 159 化**（`fetch_utls.go` 重写为自定义 `http.RoundTripper`）：
+  - 直接用 uTLS chrome159 ClientHello；HTTPS 不再依赖 `net/http` 的 `DialTLSContext` / 内置 H2。
+  - **HTTP/2 帧序列按本机 Chrome 159 实测抓包复刻**：`SETTINGS(HEADER_TABLE_SIZE=65536, ENABLE_PUSH=0, INITIAL_WINDOW_SIZE=6291456, MAX_HEADER_LIST_SIZE=262144)` → 连接级 `WINDOW_UPDATE +15663105` → `HEADERS(stream=1, END_STREAM|END_HEADERS|PRIORITY, Exclusive dep=0, weight=0xff)`；头部顺序：`:method, :authority, :scheme, :path, sec-ch-ua, sec-ch-ua-mobile, sec-ch-ua-platform, upgrade-insecure-requests, user-agent, accept, sec-fetch-site, sec-fetch-mode, sec-fetch-user, sec-fetch-dest, accept-encoding, accept-language, priority`。HPACK 由 `x/net/http2/hpack` 编码，动态表 65536；处理 SETTINGS/PING ACK、1xx、CONTINUATION、RST/GOAWAY 与流控窗口更新。
+  - 服务器只协商 `http/1.1` 时发送 Chrome 顺序的 HTTP/1.1 请求（Host、Connection: keep-alive、sec-ch-ua*、Upgrade-Insecure-Requests、User-Agent、Accept、Sec-Fetch-*、Accept-Encoding、Accept-Language）。
+  - `Accept-Encoding: gzip, deflate, br, zstd`，内置 gzip/deflate(含 raw)/brotli/zstd 解码（依赖 `andybalholm/brotli`、`klauspost/compress` 已在模块中）。
+  - **环境代理**：`HTTP_PROXY`/`HTTPS_PROXY`（`http://` 代理，含 Basic 认证）由自己完成 `CONNECT target:443` 后在隧道内做 chrome159 uTLS 握手，再走 H2/H1 逻辑；`socks5://`、`https://` 代理回退到标准库 Transport（可用但为 Go TLS）。HTTP 订阅仍走标准库。
+  - 自定义 `User-Agent` 覆盖时：非 Chrome UA 会省略 `sec-ch-ua*` 头，避免自相矛盾。
+  - 限制：每次请求一条新连接、读完整响应后关闭（Chrome 会保持长连接复用）；HTTP/2 的 HPACK 字面量细节（是否索引个别头）与 Chrome 逐字节一致未验证，只对齐了帧类型/顺序/SETTINGS 值/优先级与头部顺序。
+- **TUN 接口名随机化**：新增 `tun_name`（config/state/settings/Stealth 页可编辑）；空值或首次运行时从 `Ethernet 2…7 / WLAN 2-3 / Local Area Connection 2-3 / Corporate Network / Office LAN` 中选一个当前未占用的名字（校验 1–64 位字母数字空格 `. - _`）；TUN inbound 的 `interface_name` 使用该值。适配器描述 `sing-tun Tunnel` 仍由 sing-tun 决定，未改。
+- **服务名随机化**：新安装生成 `NetHelper<6位hex>` 服务名并以 `service.name` 存于数据目录（明文，非密钥），显示名 `Network Connectivity Helper`、描述 `Maintains local network routing and helper services`；`--uninstall-service` 按该名卸载，兼容旧 `MistService`（无 `service.name` 时回退）。`--service` 从 `service.name` 读取 `svc.Run` 名称。二进制路径仍含 `mist.exe --service`。
+- **默认端口随机化**：新配置（无 config.json 首次运行）的 `ui_port` / `mixed_port` / `clash_api_port` 从 20000–45000 中挑选三个互不冲突的空闲端口（旧配置保留原 17890/17891/19097；`--ui-port`/`--mixed-port` 仍可覆盖）。`normalizeConfig` 对缺失/冲突端口同样重新挑选。
+- **自动组探测间隔调优**：`minGroupProbeInterval = 300s`；sing-box `urltest` 的 `interval` 取 `max(组 interval, 300s)` 再加 0–20% 抖动（每次构建配置重新抽）；`fallback/load-balance` 后台监控下限 300s、下次探测加 0–25% 抖动，去掉原来的 60/180s 下限。
+- **节点暴露面审计**（顶部「审计」按钮 / `#audit` hash / `GET /api/audit` + `POST /api/audit/tls`）：
+  - 离线报告：节点数/入口数/SNI 数、严重度计数；规则：共享入口（≥3 节点 medium，2 节点 low）、非标准端口（非 443/8443/2053/2083/2087/2096）、服务器为 IP 字面量、缺少 SNI、关闭证书校验、伪装 SNI 在 ≥3 个入口复用、非 Chrome 指纹覆盖（info）。
+  - 主动 TLS 检查（显式点击，每节点直连服务器 TCP、不走代理，并发 4、超时 6+8s、按 endpoint+SNI 去重、最多 120 节点）：TLS 版本、ALPN、证书 CN/Issuer、剩余天数、自签名、主机名匹配、证书链信任；并生成自签名(high)/证书链不受信任(high)/主机名不匹配(high)/过期(high)/21 天内到期(medium)/TLS 握手失败(medium) 发现。
+  - 审计弹窗中英双语，severity 徽章 high/medium/low/info；TLS 结果含 `主机名一致/不一致 · 证书链可信/不受信任` 翻译模式。
+- 测试（临时测试文件已删除）：
+  - Go 单测：H2 首帧序列/优先级/头部顺序与 Chrome 抓包一致（tee 原始写入帧校验）；gzip/br/zstd/deflate 解码；302 重定向；注释了 Basic 认证的 CONNECT 代理 + H2；HTTP/1.1-only 服务器回退与请求头顺序；公网 `cloudflare.com/cdn-cgi/trace` HTTP/2.0 200；默认端口冲突/随机校验；TUN 名进入配置 JSON；`probeIntervalSeconds` 下限+抖动；审计离线 7 类发现与本地自签名 TLS 实检（TLS 1.3、hostname 不匹配、self_signed→high）；`service.name` 生成/回读/旧名回退；DPAPI/WebDAV/headless 服务模式回归全过。
+  - 端到端（隔离 `--home` + Chrome headless）：创建 4 节点订阅；state 含随机 `tun_name`（Ethernet 2）；保存 `Ethernet 9` 生效、`bad/name` 被拒；`/api/audit` 返回 `nonstandard_port/ip_literal/missing_sni/skip_verify/shared_endpoint`；`/api/audit/tls` 4 节点连接失败产生 `tls_error`；`#t=…&h=audit` 打开审计弹窗，DOM 与截图确认中文标题、摘要、发现列表与按钮均正确渲染。
+
+## 2026-12-29 · 对齐 Clash Verge 2.6.0：TUN 全量选项 / 指纹模板 / 服务保护目录
+
+比对依据与详细结论见 `COMPARISON.md`（Clash Verge Rev v2.6.0、clash-verge-service-ipc v2.8.2、mihomo v1.19.35 源码只读比对；GPL-3.0，仅提取行为结论，未拷贝代码）。
+
+- **TUN 选项补齐**（`config.go` / `routing.go` / `server.go` / Settings 新增 **TUN** 标签页）：
+  - `tun_ipv6`（默认开）：TUN address 在 `172.19.0.1/30` 之外追加 IPv6 `fd7a:9c2b:4e11::1/126`，DNS 地址追加 `fd7a:9c2b:4e11::2`，从而让 sing-tun 安装 IPv6 路由（未设置 inet6 address 时 sing-tun 不会添加 IPv6 路由——这是上一版实测后发现的 IPv6 绕过缺口）。关闭时不加 IPv6 地址（IPv6 不走隧道，与 Clash Verge `ipv6:false` 行为一致）。
+  - `tun_route_exclude`：TUN `route_exclude_address` 列表，默认 10 条：`10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16, 100.64.0.0/10, 224.0.0.0/4, 255.255.255.255/32, fc00::/7, fe80::/10, ff00::/8`，UI 每行一个 CIDR 可编辑（清空则全部进隧道）；保存时逐个校验 CIDR。
+  - `tun_auto_route`（默认开）、`tun_strict_route`（默认关）、`tun_stack`（system/gvisor/mixed，默认 system）、`tun_mtu`（默认 1500，校验 1280–65535）。
+  - `interface_name` 仍用随机 `tun_name`；`auto_detect_interface` 在 TUN 开启时保持启用；设置变更纳入 `coreChanged`（运行中保存会重建核心）。
+  - 管理员实测（隔离 `--home`，复制真实节点缓存）：TUN 适配器 `WLAN 3`（随机名，与 state.tun_name 一致）拿到 `172.19.0.1/30` 与 `fd7a:9c2b:4e11::1/126`；`Find-NetRoute 8.8.8.8` 与 `2001:4860:4860::8888` 都指向 TUN，`192.168.0.1` 仍走物理网卡；IPv6 路由以 `::/1、8000::/2…fec0::/10 → fd7a:9c2b:4e11::2` 安装；`Resolve-DnsName` 经 `8.8.8.8` 与 `2001:4860:4860::8888` 都被劫持并解析成功；core.log 出现 `inbound/tun[tun-in]` 的 IPv6 连接；`curl -4` 经 TUN 返回 204 和节点出口 IP；停止后适配器、IPv4/IPv6 路由与直连出口全部恢复。注意：本机节点出口无 IPv6 能力时，优先走 IPv6 的应用会失败（与 Clash Verge `ipv6:true` 的固有权衡一致），可关 `tun_ipv6`。
+- **指纹模板补齐**：`validStealthFingerprint`、Stealth 下拉、节点编辑下拉与 sing-box uTLS 映射新增 `chrome120`、`firefox120`、`safari16`（360/qq 原本已支持，也补进 UI）；现在共 chrome159/chrome/chrome120/firefox/firefox120/safari/safari16/edge/ios/android/360/qq/random/randomized。
+- **服务模式加固**（对齐 Clash Verge 的“特权二进制放保护目录”思路）：
+  - `--install-service` 现在把 `mist.exe`（重命名为 `<serviceName>.exe`）以及同目录的 `wintun.dll` / `wintun-LICENSE.txt` 复制到 `C:\ProgramData\<serviceName>\`，目录 DACL 设为 protected `SYSTEM:(OI)(CI)F + Administrators:(OI)(CI)F`（`windows.SecurityDescriptorFromString` + `SetNamedSecurityInfo`，不继承父目录 ACE），服务从该保护目录运行，`--home` 仍是数据目录；用户可写安装目录里的 exe/dll 不再会被 SYSTEM 服务执行。
+  - `--uninstall-service` 在未传 `--home` 时也能找到服务：依次尝试当前数据目录的 `service.name`、旧 `MistService`、以及扫描 `C:\ProgramData\NetHelper*` 中带同名 exe 的 bundle 目录；卸载后删除服务与保护目录。
+  - 实测（UAC 提权）：安装 → `NetHelper64e725`，`BINARY_PATH_NAME = C:\ProgramData\NetHelper64e725\NetHelper64e725.exe --service --home <隔离目录> --silent`；bundle 含 exe/wintun.dll/license，owner Administrators，DACL 仅 SYSTEM + Administrators 且 protected；服务 RUNNING 自启，UI 200，AutoConnect 核心运行（147 节点、`service_mode=true`、`tun_ipv6=true`）、代理 204；停止后 `--uninstall-service`（重新构建后不带 `--home` 调用）发现并删除服务、ProgramData 目录和进程。
+  - 仍存在的差距：未实现 Clash Verge 的 owner-token/SID 校验 IPC；服务仍从 `--home` 目录读取配置（DPAPI 密封、Script 已在服务模式禁用），`--home` 指向共享/可写目录时的跨用户边界依赖目录 ACL。
+- **文档**：新增 `COMPARISON.md`（服务模型、TUN/DNS、订阅拉取、默认后台流量、主机侧指纹五部分，含 Clash Verge 无遥测但默认开更新检查与 IP 卡、默认 UA `clash-verge/v2.6.0`、端口 7897/7898/7899/9097、服务名 `clash_verge_service`、管道 `\\.\pipe\clash-verge-service`、TUN 默认名 `Meta`、默认控制器 secret `set-your-secret` 等核实结论），README 前面未核实的对比表述以该文件为准。
+- 测试（临时测试文件与目录已删除）：TUN 选项单测（默认 IPv6/10 条排除、关闭 IPv6、清空排除、自定义 stack/mtu/strict/auto_route、CIDR/stack/指纹校验、legacy 配置 normalize 默认值）；API 端到端（默认值、修改保存生效、非法 MTU/stack/CIDR/指纹被拒）；`#t=…&h=settings/tun` 截图与 DOM 确认 TUN 标签页渲染及中文化；管理员 TUN 实测与服务安装/卸载实测如上。
+
+## 2026-12-29 · 订阅拉取补齐：全部代理类型走 uTLS + 连接复用
+
+- **代理类型全部 UI 一致化**（`fetch_utls.go`）：
+  - `http://`：CONNECT（Basic 认证）。
+  - `https://`：先对代理本身做 chrome159 uTLS 握手（ALPN 仅 `http/1.1`，自动去掉 ALPS 扩展保持自洽），在 TLS 内发 CONNECT；随后对目标再做 chrome159 uTLS。
+  - `socks5://` / `socks5h://`：完整 SOCKS5 握手（无认证 / RFC 1929 用户名密码；域名目标按 ATYP=3 由代理解析），隧道建立后同样 chrome159 uTLS 到目标。
+  - 仍不认识的代理 scheme（如 socks4）回退标准库 Transport（能连，Go TLS）。
+- **连接复用**：
+  - 进程级共享 transport（`defaultSubscriptionTransport()`，`httpGet` 使用）；空闲连接池按 `(proxy, host)` 分组，空闲 TTL 60s，到期由定时器清理；`CloseIdleConnections` 可主动关闭。
+  - **HTTP/2 复用**：同一连接上持久化 HPACK decoder 与 encoder 状态（服务端若下调 `HEADER_TABLE_SIZE` 同步收缩）、stream ID 递增（1,3,5…）、每个响应后补 `WINDOW_UPDATE(0)` 归还连接级流控窗口、处理 SETTINGS/PING ACK 与其他流的 CONTINUATION 跳过；遇到服务端 RST/GOAWAY/EOF 或空闲连接已被关闭时，RoundTrip 自动换新连接重试一次。
+  - **HTTP/1.1 复用**：按 Chrome 头顺序发送 `Connection: keep-alive` 请求，整包读完后保留连接；响应 `Connection: close`/HTTP/1.0 则丢弃。
+  - 订阅请求每次只新建连接一次，后续重定向、连续更新同一主机时复用同一连接（与 Chrome 行为一致）。
+- **测试（临时测试文件已删除）**：
+  - H2：首帧 SETTINGS/WINDOW_UPDATE/HEADERS 优先级与头顺序断言不变；同一 transport 连续 6 次请求（含 302 重定向、gzip/br/zstd/deflate）只建立 **1 条 TCP 连接**，wire 中仅一个 HTTP/2 preface；服务端 `CloseClientConnections` 后下一次请求自动重连（accepts=2）；`idleTTL=80ms` 过期后重连。
+  - H1：2 次请求复用 1 条连接，请求头顺序正确。
+  - 代理：HTTP CONNECT（Basic 认证 + 复用 1 条目标连接）；HTTPS 代理（ALPN 协商为 `http/1.1`、CONNECT 认证、复用）；SOCKS5（用户名密码认证、目标 `atyp=3 localhost`、复用）；socks4 回退标准库可用。
+  - 公网 `cloudflare.com/cdn-cgi/trace` 两次均 HTTP/2 200；打包后的 `mist.exe` 用本地 mock 订阅冒烟创建配置成功（1 节点 / 1 规则）。
+
+## 2026-12-29 · 全项目复核：安全加固 / 连接顺畅 / 测试入库 / GitHub 打包
+
+- **安全加固**：
+  - UI 中间件：`/api/*` 增加同源 `Origin` 校验（必须是 `http://<Host>`），请求体 `MaxBytesReader` 上限 32 MiB；新增 `Cross-Origin-Opener-Policy: same-origin`、`Cross-Origin-Resource-Policy: same-origin`、`Permissions-Policy` 头；令牌比较改为 `subtle.ConstantTimeCompare`。
+  - 订阅/远程 URL 策略：`fetchSubscription` 与 `httpGet` 对非 loopback 主机强制 `https://`（避免订阅令牌/节点列表明文传输）；loopback mock/测试仍允许 http。WebDAV 原有策略不变。
+  - 旧版迁移卫生：`ensureProfiles` 迁移到密封 `profiles/*.json` 且写入 `config.json` 成功后，删除旧明文 `nodes.json` / `profile.json`（若 `saveConfig` 失败则保留旧文件，不丢数据）；`createProfile` / `switchProfile` 不再忽略 `saveProfileData` 错误。
+  - 系统代理恢复：若启动时 `config.system_proxy=true` 但备份文件不存在（异常退出/被清理），`ClearStaleSystemProxy` 会把仍指向 `127.0.0.1:*` 的 WinINet 代理关闭，避免断网残留。
+- **连接顺畅**：
+  - 所有模式（含非 TUN）都显式配置本地 DNS resolver 与 `route.default_domain_resolver: dns-local`，保证节点服务器为域名时稳定解析（sing-box 1.14 新 DNS 语义）。
+  - TUN DNS 上游从「经节点的 TCP 1.1.1.1:53」改为「经节点的 DoH `https://1.1.1.1:443/dns-query`」：对屏蔽 53 端口出站的节点更兼容，查询在节点段全程加密。管理员实测（sing-box 校验 + TUN 运行）：域名解析正常、`curl -4` 经 TUN 204。
+- **测试入库**：新增可长期运行的测试文件：
+  - `config_test.go`：默认随机端口/TUN 名称、normalize 旧配置默认值、TUN/DoH/默认 resolver 配置生成、CIDR/栈/名称/指纹校验、`probeIntervalSeconds` 下限与抖动、订阅 http 拒绝策略、旧版明文迁移并删除。
+  - `security_test.go`：DPAPI 密封与旧明文兼容、profile id 路径校验、WebDAV 加密/口令错误/https、Script 沙箱（含 3 秒超时）、审计离线发现与本地自签名 TLS 实检、headless 服务模式全量安全断言（token/CSP/COOP/CORP/Origin/Host/错 token/script 禁用/审计接口/token 清理）。
+  - `fetch_utls_test.go`（`with_utls`）：Chrome H2 首帧与头顺序、连接复用（6 请求 1 连接、重定向/编码/关闭重连/TTL）、H1 复用、HTTP/HTTPS/SOCKS5 代理与回退、可选公网测试（`MIST_LIVE_TEST=1`）。
+  - 全量运行 `go vet` + `go test -tags "with_utls with_clash_api" -count=1 ./...` 通过（约 6 秒）。
+- **GitHub 打包**：
+  - 新增 `LICENSE`（GPL-3.0 全文）、`NOTICE`、`THIRD_PARTY_NOTICES.md`、`third_party/README.md`（sing-box 来源与本项目本地补丁）、`SECURITY.md`、`.gitignore`（排除 `mist.exe`、`*.dll`、日志/备份/临时文件）、`.github/workflows/tests.yml`（windows-latest 跑 vet+test）。
+  - 重写 `build.cmd`（去掉本机绝对路径，`test.cmd` 新增测试脚本）；README 顶部改为项目说明/构建/测试/能力/许可，清理个人路径（`COMPARISON.md` 同理）。
+  - `git init -b main` 并生成初始提交；未添加 remote（推送到 GitHub 前只需 `git remote add origin <url> && git push -u origin main`）。

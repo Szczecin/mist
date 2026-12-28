@@ -1,0 +1,21 @@
+# Build outputs (rebuilt locally with build.cmd)
+/mist.exe
+*.exe
+*.dll
+*.test
+*.out
+*.log
+
+# Local state / temporary files
+.backups/
+*.bak
+*.tmp
+*.next
+*.old
+
+# OS / editors
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
