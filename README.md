@@ -239,7 +239,7 @@ GPL-3.0-or-later（因依赖并内嵌 GPL 的 sing-box），见 `LICENSE`、`NOT
 - **GitHub 打包**：
   - 新增 `LICENSE`（GPL-3.0 全文）、`NOTICE`、`THIRD_PARTY_NOTICES.md`、`third_party/README.md`（sing-box 来源与本项目本地补丁）、`SECURITY.md`、`.gitignore`（排除 `mist.exe`、`*.dll`、日志/备份/临时文件）、`.github/workflows/tests.yml`（windows-latest 跑 vet+test）。
   - 重写 `build.cmd`（去掉本机绝对路径，`test.cmd` 新增测试脚本）；README 顶部改为项目说明/构建/测试/能力/许可，清理个人路径（`COMPARISON.md` 同理）。
-  - `git init -b main` 并生成初始提交；未添加 remote（推送到 GitHub 前只需 `git remote add origin <url> && git push -u origin main`）。
+  - `git init -b main` 并生成初始提交；已发布到 GitHub 公开仓库 `https://github.com/Szczecin/mist`（远程 `origin`，分支 `main`）。
 
 ## 2026-12-29 · UI 视觉更新：参考 DITING 的克制工作台风格
 
