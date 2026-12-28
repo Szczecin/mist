@@ -41,39 +41,53 @@ func renderTrayPNG(size int) []byte {
 	const ss = 4
 	w := size * ss
 	img := image.NewRGBA(image.Rect(0, 0, w, w))
-	pine := [3]float64{34 / 255.0, 128 / 255.0, 110 / 255.0}
-	amber := [3]float64{255 / 255.0, 200 / 255.0, 87 / 255.0}
+	top := [3]float64{0x3C / 255.0, 0x7D / 255.0, 0x6D / 255.0}
+	bottom := [3]float64{0x24 / 255.0, 0x5A / 255.0, 0x4D / 255.0}
+	amber := [3]float64{0xEF / 255.0, 0xB4 / 255.0, 0x4E / 255.0}
 	white := [3]float64{1, 1, 1}
-
+	blend := func(c, over [3]float64, alpha float64) [3]float64 {
+		return [3]float64{c[0] + (over[0]-c[0])*alpha, c[1] + (over[1]-c[1])*alpha, c[2] + (over[2]-c[2])*alpha}
+	}
 	for py := 0; py < w; py++ {
 		for px := 0; px < w; px++ {
 			// sample center in 0..1 space
 			x := (float64(px) + 0.5) / float64(w)
 			y := (float64(py) + 0.5) / float64(w)
 
-			// rounded square mask (radius 0.22)
+			// rounded square mask
 			const inset = 0.02
-			const r = 0.22
+			const r = 0.27
 			cx, cy := clampF(x, inset+r, 1-inset-r), clampF(y, inset+r, 1-inset-r)
 			dx, dy := x-cx, y-cy
 			if math.Hypot(dx, dy) > r {
 				continue // transparent corner
 			}
 
-			col := pine
-			// three fog waves, x from 0.18 to 0.72
-			if x >= 0.17 && x <= 0.73 {
-				t := (x - 0.17) / 0.56
-				for i, yc := range []float64{0.30, 0.50, 0.70} {
-					wave := yc + 0.055*math.Sin(t*math.Pi*2*1.25+float64(i)*0.4)
-					if math.Abs(y-wave) <= 0.043 {
-						col = white
+			col := blend(top, bottom, clampF((y-inset)/(1-2*inset), 0, 1))
+			// three mist waves; the middle one carries full weight, top and
+			// bottom are softer so the mark stays light in the tray.
+			if x >= 0.20 && x <= 0.64 {
+				t := (x - 0.20) / 0.44
+				for i, yc := range []float64{0.32, 0.49, 0.66} {
+					wave := yc + 0.045*math.Sin(t*math.Pi*2)
+					if math.Abs(y-wave) <= 0.036 {
+						alpha := 1.0
+						if i == 0 {
+							alpha = 0.55
+						} else if i == 2 {
+							alpha = 0.72
+						}
+						col = blend(col, white, alpha)
 						break
 					}
 				}
 			}
-			// amber dot bottom-right
-			if math.Hypot(x-0.76, y-0.74) <= 0.07 {
+			// amber node at the right end of the middle wave, with a soft ring
+			d := math.Hypot(x-0.78, y-0.49)
+			if d <= 0.145 && d >= 0.105 {
+				col = blend(col, amber, 0.40)
+			}
+			if d <= 0.08 {
 				col = amber
 			}
 			i := img.PixOffset(px, py)

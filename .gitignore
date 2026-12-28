@@ -1,6 +1,8 @@
 # Build outputs (rebuilt locally with build.cmd)
 /mist.exe
 *.exe
+*.exe~
+*~
 *.dll
 *.test
 *.out

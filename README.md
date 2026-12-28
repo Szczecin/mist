@@ -240,3 +240,16 @@ GPL-3.0-or-later（因依赖并内嵌 GPL 的 sing-box），见 `LICENSE`、`NOT
   - 新增 `LICENSE`（GPL-3.0 全文）、`NOTICE`、`THIRD_PARTY_NOTICES.md`、`third_party/README.md`（sing-box 来源与本项目本地补丁）、`SECURITY.md`、`.gitignore`（排除 `mist.exe`、`*.dll`、日志/备份/临时文件）、`.github/workflows/tests.yml`（windows-latest 跑 vet+test）。
   - 重写 `build.cmd`（去掉本机绝对路径，`test.cmd` 新增测试脚本）；README 顶部改为项目说明/构建/测试/能力/许可，清理个人路径（`COMPARISON.md` 同理）。
   - `git init -b main` 并生成初始提交；未添加 remote（推送到 GitHub 前只需 `git remote add origin <url> && git push -u origin main`）。
+
+## 2026-12-29 · UI 视觉更新：参考 DITING 的克制工作台风格
+
+最终版本参考了 DITING 工作台（Next.js + shadcn 的 neutral / default 主题）：干净的浅灰画布、纯白圆角卡片、悬浮侧栏、pill 导航与低饱和松绿主色，去掉了之前的高饱和渐变、光斑和颗粒叠层。
+
+- **画布与卡片**：亮色画布 `#F7F8FA`、卡片/表面 `#FFFFFF`、边框 `#E5E8EC`、正文 `#1A222D`；暗色画布 `#121417`、卡片 `#1A1D21`、边框 `#2A2F36`、正文 `#E7EBF0`。不再有径向光斑与噪声层。
+- **悬浮侧栏**：`.app` 10px 内边距 + 10px 间距，侧栏成为独立圆角卡片（20px 圆角、1px 边框、极浅阴影），类似 DITING 的 floating sidebar。品牌区增加两行式标识（`Mist` + 小号大写 `EGRESS WORKBENCH`），对齐 DITING 的 `DITING 谛听 / PERSONAL WORKSPACE` 锁排。
+- **pill 导航与分段控件**：顶部筛选 Tab、侧栏模式分段、设置页 Tab 全部改为浅灰药丸轨道（`--pill-track`）+ 纯白/浅灰凸起选中 pill（圆角 999px，细阴影），不再使用绿色填充块。搜索框与主题按钮为圆形/胶囊形。
+- **按钮层次**：主按钮（启动/测试/保存）使用低饱和松绿 `#2F6B5C`（暗色主题为浅鼠尾草绿 `#A9D6C8` + 深墨字，和 DITING 暗色 primary 的处理一致），细微投影；次级按钮白底 1px 边框（暗色深灰底）；quiet 按钮无边框；节点行 hover 浅灰、选中为淡松绿底 + 左侧细松绿条（不再是玻璃气泡）。
+- **圆角**：卡片/弹窗 20px、按钮/输入框 12px、节点行 12px、徽章 7–8px、药丸 999px。
+- **弹窗**：白色卡片 20px 圆角 + 柔和投影，遮罩 `rgba(16,24,40,.32)` + `blur(4px)`；弹窗 Tab 行为浅灰条 + 白色 pill。
+- **Logo**：保留简洁的「三道雾线」图样并做一点收敛——上下两条波浪略淡，中间一条在右端接上带细光环的琥珀色节点（雾的尽头是节点）；松绿底 `#3C7D6D → #245A4D`。同步更新 favicon 与托盘 ICO（`tray_icon.go` 三波浪 + 节点光环）。
+- 所有功能、元素 ID、无障碍规则（焦点环、reduced-motion、hover 门控、Esc/焦点陷阱）未变；Chrome headless 1280×860 核对亮色/暗色主界面、设置 TUN 页与审计弹窗。

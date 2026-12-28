@@ -67,3 +67,16 @@ Contrast (WCAG 2.x, computed):
 - [x] Focus-visible, roving node focus, Space/Enter, focus trap implemented.
 - [x] Reduced-motion block present; hover gated on hover-capable devices.
 - [x] Real subscription loaded (147 nodes, 11 groups, 1030 rules), rule mode start and request tested earlier; UI state matrix checked against live `/api/state`.
+
+## 2026-12-29 — DITING-inspired clean workbench (final)
+
+After two iterations (bright glass → desaturated frosted glass) the final direction follows the DITING workbench look: calm neutral canvas, white rounded cards, floating sidebar, pill navigation and a restrained pine accent. No radial orbs, gradients or grain overlays remain.
+
+- **Canvas & tokens**: light `#F7F8FA` canvas / `#FFFFFF` surfaces / `#E5E8EC` hairline borders / `#1A222D` ink / `#2F6B5C` primary; dark `#121417` / `#1A1D21` / `#2A2F36` / `#E7EBF0` / primary `#A9D6C8` with dark ink (`#0F2A22`), matching how DITING flips to a light primary in dark mode.
+- **Floating sidebar**: `.app` uses 10 px padding and 10 px gap; `.sidebar` is its own 20 px-radius card with 1 px border and a faint shadow. Brand lockup is two-line (`Mist` + small letter-spaced `EGRESS WORKBENCH`), echoing DITING's wordmark.
+- **Pills**: top filter tabs, sidebar mode segmented control and settings modal tabs sit on a light pill track (`--pill-track`) with a white (dark: `--pill-active`) raised selected pill; search input is fully rounded, the theme toggle is circular.
+- **Buttons**: primary buttons use a subtle pine gradient and soft shadow (dark theme: light sage with dark ink); secondary buttons are white 1 px-bordered cards with 1 px shadow; quiet buttons are borderless. Node rows have 12 px radius, light-gray hover and a pale green active row with a slim left bar.
+- **Modal**: white 20 px-radius card with soft shadow over a dimmed mask with 4 px backdrop blur; pill-style section tabs in a light-gray strip.
+- **Logo**: three-wave mist motif — the top and bottom waves fade, the middle wave ends in an amber node with a thin halo (fog reaching a network node). Pine gradient tile `#3C7D6D → #245A4D`; same glyph in favicon and runtime tray ICO (`tray_icon.go`).
+- **Accessibility unchanged**: focus-visible rings, reduced-motion block, hover gating, Esc/focus trap, labels and contrast.
+- Verified with Chrome headless screenshots at 1280×860 (light + dark main list, Settings → TUN modal, Audit modal); all IDs and interactions unchanged.
