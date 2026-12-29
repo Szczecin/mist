@@ -272,3 +272,9 @@ GPL-3.0-or-later（因依赖并内嵌 GPL 的 sing-box），见 `LICENSE`、`NOT
 - **Logo 底色与笔触跟随 UI**：`--logo-tile-1/2/3`、`--logo-ink-1/2`、`--logo-dot`、`--logo-border`、`--logo-highlight`、`--logo-halo` 由 `applyWallpaperTheme()` 统一计算——亮色主题为带强调色相的浅色玻璃底板 + 深墨笔触，暗色主题为深色染色玻璃底板 + 浅色笔触，与当前主题/壁纸同步。`updateFavicon()` 动态重绘 favicon 为同款配色；`tray_icon.go` 用相同笔触几何（等半径圆并集模拟变宽笔触）与同一套壁纸强调色规则渲染 16/32px ICO。
 - **动态性说明与验证**：界面颜色不是固定的——后端按壁纸签名（路径/大小/mtime）缓存并在变化时重读，前端每 6 秒及窗口聚焦/可见时刷新。已用同一运行实例把 `MIST_WALLPAPER` 指向的测试壁纸从当前插画替换为蓝/绿/橙/紫测试图，确认强调色、顶栏、极光与 Logo 自动切换（未改动系统真实壁纸）。
 - 测试：`go vet` 0 警告，全量测试通过；Chrome headless 1280×860 核对亮/暗主界面、外观弹窗、暗色 TUN 弹窗与换壁纸后的界面。
+
+## 2026-12-30 · 回退界面实验，仅替换 Logo
+
+- 已回退 `ec9c839`（白纸排线 UI / 自绘标题栏 / WebView2 无边框窗口），界面恢复为上一版：壁纸动态取色毛玻璃 + 染色顶栏 + Chrome/Edge `--app` 窗口；删除 `window_windows.go` / `window_test.go`，恢复 `wallpaper_windows.go` 等文件与依赖。
+- **仅重做 Logo**：底板改为白色毛玻璃（与侧栏一致的 `backdrop-filter: blur(12px) saturate(160%)`、半透明白色渐变、高光描边与内阴影；亮/暗主题各自校准，不再跟随壁纸强调色）；图案换成参考手绘稿的粗笔触斜向折线（5 个笔点 Catmull-Rom 平滑，4.1 单位黑色圆头圆角描边），右上角实心墨点（r 2.85）通过 SVG mask 按 r 4.35 挖空，在墨点与折线/背景之间留出一圈间隔。favicon 与 `tray_icon.go` 同步更新为同款图形。
+- 其余 UI（壁纸取色、毛玻璃、顶栏染色、弹窗、布局与控件）保持上一版不变；`go vet` 0 警告、全量测试通过，`mist.exe` 已重建。
