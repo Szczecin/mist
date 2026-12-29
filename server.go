@@ -8,7 +8,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io/fs"
 	"net"
 	"net/http"
@@ -772,7 +771,7 @@ func (a *App) handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", a.handleIndex)
 	mux.HandleFunc("/api/state", a.auth(a.handleState))
-	mux.HandleFunc("/api/window/show", a.auth(a.handleWindowShow))
+	mux.HandleFunc("/api/wallpaper", a.auth(a.handleWallpaper))
 	mux.HandleFunc("/api/logs", a.auth(a.handleLogs))
 	mux.HandleFunc("/api/traffic", a.auth(a.handleTraffic))
 	mux.HandleFunc("/api/subscription", a.auth(a.handleSubscription))
@@ -863,17 +862,6 @@ func (a *App) handleState(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, a.state())
-}
-
-// handleWindowShow brings the desktop window back from the tray (or reopens it
-// if it was closed).
-func (a *App) handleWindowShow(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		writeErr(w, http.StatusMethodNotAllowed, errors.New("method not allowed"))
-		return
-	}
-	go openMistWindow(fmt.Sprintf("http://127.0.0.1:%d/", a.cfg.UIPort), a.token)
-	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
 func (a *App) handleTraffic(w http.ResponseWriter, r *http.Request) {

@@ -66,7 +66,7 @@ func (t *trayController) onExit() {
 
 func (t *trayController) openUI() {
 	log.Printf("tray: open UI")
-	openMistWindow(t.uiURL, t.app.token)
+	openAppWindow(t.uiURL, t.app.token)
 }
 
 func (t *trayController) toggleProxy() {
