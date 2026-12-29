@@ -59,14 +59,15 @@ func (t *trayController) onExit() {
 	t.closeOnce.Do(func() { close(t.stopCh) })
 	t.goneOnce.Do(func() {
 		// Last line of defence if the process is leaving through a path other
-		// than the tray Exit item.
+		// than the tray Exit item: close the UI window and stop the tunnel.
+		closeMistWindow()
 		t.app.stopCore()
 	})
 }
 
 func (t *trayController) openUI() {
 	log.Printf("tray: open UI")
-	openAppWindow(t.uiURL, t.app.token)
+	openMistWindow(t.uiURL, t.app.token)
 }
 
 func (t *trayController) toggleProxy() {

@@ -278,3 +278,10 @@ GPL-3.0-or-later（因依赖并内嵌 GPL 的 sing-box），见 `LICENSE`、`NOT
 - 已回退 `ec9c839`（白纸排线 UI / 自绘标题栏 / WebView2 无边框窗口），界面恢复为上一版：壁纸动态取色毛玻璃 + 染色顶栏 + Chrome/Edge `--app` 窗口；删除 `window_windows.go` / `window_test.go`，恢复 `wallpaper_windows.go` 等文件与依赖。
 - **仅重做 Logo**：底板改为白色毛玻璃（与侧栏一致的 `backdrop-filter: blur(12px) saturate(160%)`、半透明白色渐变、高光描边与内阴影；亮/暗主题各自校准，不再跟随壁纸强调色）；图案换成参考手绘稿的粗笔触斜向折线（5 个笔点 Catmull-Rom 平滑，4.1 单位黑色圆头圆角描边），右上角实心墨点（r 2.85）通过 SVG mask 按 r 4.35 挖空，在墨点与折线/背景之间留出一圈间隔。favicon 与 `tray_icon.go` 同步更新为同款图形。
 - 其余 UI（壁纸取色、毛玻璃、顶栏染色、弹窗、布局与控件）保持上一版不变；`go vet` 0 警告、全量测试通过，`mist.exe` 已重建。
+
+## 2026-12-30 · Logo 笔触加粗/墨点切入折线；标题栏与 UI 同步；修复托盘退出
+
+- **Logo**：白玻璃底板不变（与侧栏相同的 `backdrop-filter: blur(12px) saturate(160%)`）；折线笔触加粗到 5.4 单位，右上角墨点（r 3.1）移近并压进折线顶部，通过 SVG mask 以 r 5.0 挖空，使墨点切掉折线一部分并留出白色弧形间隔；favicon 与 `tray_icon.go` 同步。
+- **独立窗口 + 同步标题栏**：恢复进程内 WebView2 无边框窗口（`window_windows.go`，`go-webview2`，不可用时回退 Chrome/Edge `--app`）。WebView2 中页面显示 38px 自绘 `.titlebar`（图标 + Mist + 最小化/最大化/关闭到托盘），背景与顶栏共用 `--top-glass` 染色玻璃并随壁纸与浅/暗主题实时同步；窗口操作走鉴权 `POST /api/window/action`（min / max / close / dragStart / dragMove / dragEnd），重复启动或托盘唤回走 `POST /api/window/show`。浏览器回退模式下标题栏隐藏，界面与原版一致。
+- **修复托盘右键退出不生效**：退出清理 `quitFunc` 与托盘 `onExit` 调用 `closeMistWindow()`——向 WebView2 窗口发送 `WM_CLOSE` 并终止回退浏览器进程；实测 `POST /api/quit` 后约 0.3 秒内 `mist.exe` 退出、窗口销毁、`ui.token` 删除、WebView2 子进程退出。
+- `go vet` 0 警告，全量测试通过（含恢复的 `window_test.go`）；真实 WebView2 窗口验证亮/暗标题栏、拖动、最大化/还原、关闭隐藏、重复启动唤回与退出清理。

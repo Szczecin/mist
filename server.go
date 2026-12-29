@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"net"
 	"net/http"
@@ -23,20 +24,20 @@ var webFS embed.FS
 
 // App is the shared state behind the local UI and the core.
 type App struct {
-	mu         sync.Mutex
-	cfg        StoredConfig
-	profile    *Profile
-	updated    time.Time
-	core       Core
-	tester     *Tester
-	traffic    *TrafficMonitor
-	token         string
-	quit          func()
-	autoCancel    context.CancelFunc
-	lastError     string
+	mu             sync.Mutex
+	cfg            StoredConfig
+	profile        *Profile
+	updated        time.Time
+	core           Core
+	tester         *Tester
+	traffic        *TrafficMonitor
+	token          string
+	quit           func()
+	autoCancel     context.CancelFunc
+	lastError      string
 	groupMonCancel context.CancelFunc
-	lbCounter     map[string]int
-	serviceMode   bool
+	lbCounter      map[string]int
+	serviceMode    bool
 }
 
 func NewApp(cfg StoredConfig) (*App, error) {
@@ -109,46 +110,46 @@ type stateResponse struct {
 	Theme           string                 `json:"theme"`
 	SystemProxy     bool                   `json:"system_proxy"`
 
-	Mode           string            `json:"mode"`
-	Groups         []groupSummary    `json:"groups"`
-	RuleCount      int               `json:"rule_count"`
-	RuleSkipped    string            `json:"rule_skipped,omitempty"`
-	RuleProviders  []providerSummary `json:"rule_providers"`
-	Tun            bool              `json:"tun"`
-	ClashAPI       bool              `json:"clash_api"`
-	ClashAPIPort   int               `json:"clash_api_port"`
-	AutoUpdateMin  int               `json:"auto_update_min"`
-	ExtraRules     string            `json:"extra_rules"`
-	Script         string            `json:"script"`
-	WebDAVURL      string            `json:"webdav_url"`
-	WebDAVUser     string            `json:"webdav_user"`
-	WebDAVPassSet  bool              `json:"webdav_pass_set"`
-	AllowLAN       bool              `json:"allow_lan"`
-	LANUser        string            `json:"lan_user"`
-	LANPassSet     bool              `json:"lan_pass_set"`
-	LANAddresses   []string          `json:"lan_addresses"`
-	AutoStart      bool              `json:"auto_start"`
-	AutoConnect    bool              `json:"auto_connect"`
-	ClashAPISecret  string        `json:"clash_api_secret"`
-	ActiveProfile   string        `json:"active_profile"`
-	Profiles        []profileSummary `json:"profiles"`
-	StealthFingerprint    string  `json:"stealth_fingerprint"`
-	StealthFragment       bool    `json:"stealth_fragment"`
-	StealthRecordFragment bool    `json:"stealth_record_fragment"`
-	StealthALPN           string  `json:"stealth_alpn"`
-	Language              string  `json:"language"`
-	URLHandler            bool    `json:"url_handler"`
-	TunName               string  `json:"tun_name"`
-	TunIPv6               bool    `json:"tun_ipv6"`
-	TunAutoRoute          bool    `json:"tun_auto_route"`
-	TunStrictRoute        bool    `json:"tun_strict_route"`
-	TunStack              string  `json:"tun_stack"`
-	TunMTU                int     `json:"tun_mtu"`
-	TunRouteExclude       []string `json:"tun_route_exclude"`
-	ServiceMode           bool    `json:"service_mode"`
-	GeoStatus             []geoStatus `json:"geo_status"`
-	LastError      string            `json:"last_error,omitempty"`
-	Error          string            `json:"error,omitempty"`
+	Mode                  string            `json:"mode"`
+	Groups                []groupSummary    `json:"groups"`
+	RuleCount             int               `json:"rule_count"`
+	RuleSkipped           string            `json:"rule_skipped,omitempty"`
+	RuleProviders         []providerSummary `json:"rule_providers"`
+	Tun                   bool              `json:"tun"`
+	ClashAPI              bool              `json:"clash_api"`
+	ClashAPIPort          int               `json:"clash_api_port"`
+	AutoUpdateMin         int               `json:"auto_update_min"`
+	ExtraRules            string            `json:"extra_rules"`
+	Script                string            `json:"script"`
+	WebDAVURL             string            `json:"webdav_url"`
+	WebDAVUser            string            `json:"webdav_user"`
+	WebDAVPassSet         bool              `json:"webdav_pass_set"`
+	AllowLAN              bool              `json:"allow_lan"`
+	LANUser               string            `json:"lan_user"`
+	LANPassSet            bool              `json:"lan_pass_set"`
+	LANAddresses          []string          `json:"lan_addresses"`
+	AutoStart             bool              `json:"auto_start"`
+	AutoConnect           bool              `json:"auto_connect"`
+	ClashAPISecret        string            `json:"clash_api_secret"`
+	ActiveProfile         string            `json:"active_profile"`
+	Profiles              []profileSummary  `json:"profiles"`
+	StealthFingerprint    string            `json:"stealth_fingerprint"`
+	StealthFragment       bool              `json:"stealth_fragment"`
+	StealthRecordFragment bool              `json:"stealth_record_fragment"`
+	StealthALPN           string            `json:"stealth_alpn"`
+	Language              string            `json:"language"`
+	URLHandler            bool              `json:"url_handler"`
+	TunName               string            `json:"tun_name"`
+	TunIPv6               bool              `json:"tun_ipv6"`
+	TunAutoRoute          bool              `json:"tun_auto_route"`
+	TunStrictRoute        bool              `json:"tun_strict_route"`
+	TunStack              string            `json:"tun_stack"`
+	TunMTU                int               `json:"tun_mtu"`
+	TunRouteExclude       []string          `json:"tun_route_exclude"`
+	ServiceMode           bool              `json:"service_mode"`
+	GeoStatus             []geoStatus       `json:"geo_status"`
+	LastError             string            `json:"last_error,omitempty"`
+	Error                 string            `json:"error,omitempty"`
 }
 
 func (a *App) state() stateResponse {
@@ -170,46 +171,46 @@ func (a *App) stateLocked() stateResponse {
 	testing, done, total, delays := a.tester.Snapshot()
 	p := a.profile
 	st := stateResponse{
-		Running:         running,
-		Node:            runningNode,
-		Selected:        a.cfg.Selected,
-		MixedPort:       a.cfg.MixedPort,
-		UIPort:          a.cfg.UIPort,
-		Subscription:    a.cfg.SubscriptionURL,
-		UserAgent:       a.cfg.UserAgent,
-		Nodes:           summarize(p.Nodes),
-		Delays:          delays,
-		Testing:         testing,
-		TestDone:        done,
-		TestTotal:       total,
-		TestURL:         a.cfg.TestURL,
-		TestTimeout:     a.cfg.TestTimeout,
-		TestConcurrency: a.cfg.TestConcurrency,
-		Theme:           a.cfg.Theme,
-		SystemProxy:     a.cfg.SystemProxy,
-		Mode:            a.cfg.Mode,
-		RuleCount:       len(p.Rules),
-		RuleSkipped:     p.LastRuleSkipped,
-		Groups:          []groupSummary{},
-		RuleProviders:   []providerSummary{},
-		Tun:             a.cfg.Tun,
-		ClashAPI:        a.cfg.ClashAPI,
-		ClashAPIPort:    a.cfg.ClashAPIPort,
-		AutoUpdateMin:   a.cfg.AutoUpdateMin,
-		ExtraRules:      a.cfg.ExtraRules,
-		Script:          a.cfg.Script,
-		WebDAVURL:       a.cfg.WebDAVURL,
-		WebDAVUser:      a.cfg.WebDAVUser,
-		WebDAVPassSet:   a.cfg.WebDAVPass != "",
-		AllowLAN:        a.cfg.AllowLAN,
-		LANUser:         a.cfg.LANUser,
-		LANPassSet:      a.cfg.LANPass != "",
-		LANAddresses:    []string{},
-		AutoStart:       a.cfg.AutoStart,
-		AutoConnect:     a.cfg.AutoConnect,
-		ClashAPISecret:  a.cfg.ClashAPISecret,
-		ActiveProfile:   a.cfg.ActiveProfile,
-		Profiles:        []profileSummary{},
+		Running:               running,
+		Node:                  runningNode,
+		Selected:              a.cfg.Selected,
+		MixedPort:             a.cfg.MixedPort,
+		UIPort:                a.cfg.UIPort,
+		Subscription:          a.cfg.SubscriptionURL,
+		UserAgent:             a.cfg.UserAgent,
+		Nodes:                 summarize(p.Nodes),
+		Delays:                delays,
+		Testing:               testing,
+		TestDone:              done,
+		TestTotal:             total,
+		TestURL:               a.cfg.TestURL,
+		TestTimeout:           a.cfg.TestTimeout,
+		TestConcurrency:       a.cfg.TestConcurrency,
+		Theme:                 a.cfg.Theme,
+		SystemProxy:           a.cfg.SystemProxy,
+		Mode:                  a.cfg.Mode,
+		RuleCount:             len(p.Rules),
+		RuleSkipped:           p.LastRuleSkipped,
+		Groups:                []groupSummary{},
+		RuleProviders:         []providerSummary{},
+		Tun:                   a.cfg.Tun,
+		ClashAPI:              a.cfg.ClashAPI,
+		ClashAPIPort:          a.cfg.ClashAPIPort,
+		AutoUpdateMin:         a.cfg.AutoUpdateMin,
+		ExtraRules:            a.cfg.ExtraRules,
+		Script:                a.cfg.Script,
+		WebDAVURL:             a.cfg.WebDAVURL,
+		WebDAVUser:            a.cfg.WebDAVUser,
+		WebDAVPassSet:         a.cfg.WebDAVPass != "",
+		AllowLAN:              a.cfg.AllowLAN,
+		LANUser:               a.cfg.LANUser,
+		LANPassSet:            a.cfg.LANPass != "",
+		LANAddresses:          []string{},
+		AutoStart:             a.cfg.AutoStart,
+		AutoConnect:           a.cfg.AutoConnect,
+		ClashAPISecret:        a.cfg.ClashAPISecret,
+		ActiveProfile:         a.cfg.ActiveProfile,
+		Profiles:              []profileSummary{},
 		StealthFingerprint:    a.cfg.StealthFingerprint,
 		StealthFragment:       a.cfg.StealthFragment,
 		StealthRecordFragment: a.cfg.StealthRecordFragment,
@@ -225,7 +226,7 @@ func (a *App) stateLocked() stateResponse {
 		TunRouteExclude:       tunRouteExcludeList(a.cfg),
 		ServiceMode:           a.serviceMode,
 		GeoStatus:             computeGeoStatus(p),
-		LastError:       a.lastError,
+		LastError:             a.lastError,
 	}
 	for _, m := range a.cfg.Profiles {
 		st.Profiles = append(st.Profiles, profileSummary{ID: m.ID, Name: m.Name, Kind: m.Kind, UpdatedAt: m.UpdatedAt, Active: m.ID == a.cfg.ActiveProfile})
@@ -466,37 +467,37 @@ func (a *App) reconfigureAutoUpdateLocked() {
 // --- settings ---------------------------------------------------------------
 
 type settingsRequest struct {
-	MixedPort       int    `json:"mixed_port"`
-	TestURL         string `json:"test_url"`
-	TestTimeout     int    `json:"test_timeout"`
-	TestConcurrency int    `json:"test_concurrency"`
-	Theme           string `json:"theme"`
-	Tun             bool   `json:"tun"`
-	ClashAPI        bool   `json:"clash_api"`
-	ClashAPIPort    int    `json:"clash_api_port"`
-	AutoUpdateMin   int    `json:"auto_update_min"`
-	ExtraRules      string `json:"extra_rules"`
-	WebDAVURL       string `json:"webdav_url"`
-	WebDAVUser      string `json:"webdav_user"`
-	WebDAVPass      string `json:"webdav_pass"`
-	AllowLAN        bool   `json:"allow_lan"`
-	LANUser         string `json:"lan_user"`
-	LANPass         string `json:"lan_pass"`
-	AutoStart       bool   `json:"auto_start"`
-	AutoConnect     bool   `json:"auto_connect"`
-	StealthFingerprint    string `json:"stealth_fingerprint"`
-	StealthFragment       bool   `json:"stealth_fragment"`
-	StealthRecordFragment bool   `json:"stealth_record_fragment"`
-	StealthALPN           string `json:"stealth_alpn"`
-	Language              string `json:"language"`
-	URLHandler            bool   `json:"url_handler"`
-	Script                string `json:"script"`
-	TunName               string `json:"tun_name"`
-	TunIPv6               *bool  `json:"tun_ipv6"`
-	TunAutoRoute          *bool  `json:"tun_auto_route"`
-	TunStrictRoute        bool   `json:"tun_strict_route"`
-	TunStack              string `json:"tun_stack"`
-	TunMTU                int    `json:"tun_mtu"`
+	MixedPort             int       `json:"mixed_port"`
+	TestURL               string    `json:"test_url"`
+	TestTimeout           int       `json:"test_timeout"`
+	TestConcurrency       int       `json:"test_concurrency"`
+	Theme                 string    `json:"theme"`
+	Tun                   bool      `json:"tun"`
+	ClashAPI              bool      `json:"clash_api"`
+	ClashAPIPort          int       `json:"clash_api_port"`
+	AutoUpdateMin         int       `json:"auto_update_min"`
+	ExtraRules            string    `json:"extra_rules"`
+	WebDAVURL             string    `json:"webdav_url"`
+	WebDAVUser            string    `json:"webdav_user"`
+	WebDAVPass            string    `json:"webdav_pass"`
+	AllowLAN              bool      `json:"allow_lan"`
+	LANUser               string    `json:"lan_user"`
+	LANPass               string    `json:"lan_pass"`
+	AutoStart             bool      `json:"auto_start"`
+	AutoConnect           bool      `json:"auto_connect"`
+	StealthFingerprint    string    `json:"stealth_fingerprint"`
+	StealthFragment       bool      `json:"stealth_fragment"`
+	StealthRecordFragment bool      `json:"stealth_record_fragment"`
+	StealthALPN           string    `json:"stealth_alpn"`
+	Language              string    `json:"language"`
+	URLHandler            bool      `json:"url_handler"`
+	Script                string    `json:"script"`
+	TunName               string    `json:"tun_name"`
+	TunIPv6               *bool     `json:"tun_ipv6"`
+	TunAutoRoute          *bool     `json:"tun_auto_route"`
+	TunStrictRoute        bool      `json:"tun_strict_route"`
+	TunStack              string    `json:"tun_stack"`
+	TunMTU                int       `json:"tun_mtu"`
 	TunRouteExclude       *[]string `json:"tun_route_exclude"`
 }
 
@@ -771,6 +772,8 @@ func (a *App) handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", a.handleIndex)
 	mux.HandleFunc("/api/state", a.auth(a.handleState))
+	mux.HandleFunc("/api/window/show", a.auth(a.handleWindowShow))
+	mux.HandleFunc("/api/window/action", a.auth(a.handleWindowAction))
 	mux.HandleFunc("/api/wallpaper", a.auth(a.handleWallpaper))
 	mux.HandleFunc("/api/logs", a.auth(a.handleLogs))
 	mux.HandleFunc("/api/traffic", a.auth(a.handleTraffic))
@@ -862,6 +865,38 @@ func (a *App) handleState(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, a.state())
+}
+
+// handleWindowShow brings the desktop window back from the tray (or reopens it
+// if it was closed).
+func (a *App) handleWindowShow(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeErr(w, http.StatusMethodNotAllowed, errors.New("method not allowed"))
+		return
+	}
+	go openMistWindow(fmt.Sprintf("http://127.0.0.1:%d/", a.cfg.UIPort), a.token)
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+// handleWindowAction handles the custom title bar buttons (minimize, maximize,
+// close to tray, drag start/move/end) for the borderless WebView2 window.
+func (a *App) handleWindowAction(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeErr(w, http.StatusMethodNotAllowed, errors.New("method not allowed"))
+		return
+	}
+	var req struct {
+		Action string `json:"action"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	if !mistWindowAction(req.Action) {
+		writeErr(w, http.StatusBadRequest, errors.New("window action unavailable"))
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
 func (a *App) handleTraffic(w http.ResponseWriter, r *http.Request) {

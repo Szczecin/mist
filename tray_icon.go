@@ -60,11 +60,11 @@ var (
 )
 
 const (
-	trayDotX       = 32.2
-	trayDotY       = 7.8
-	trayDotRadius  = 2.85
-	trayKnockoutR  = 4.35
-	trayGlyphWidth = 4.1
+	trayDotX       = 28.6
+	trayDotY       = 8.6
+	trayDotRadius  = 3.1
+	trayKnockoutR  = 5.0
+	trayGlyphWidth = 5.4
 )
 
 func trayTileColor(vx, vy float64) [3]float64 {
@@ -79,7 +79,7 @@ func trayTileColor(vx, vy float64) [3]float64 {
 // trayStrokeCenterline returns the bold zigzag centerline (Catmull-Rom through
 // five pen points), matching the SVG logo path.
 func trayStrokeCenterline() [][2]float64 {
-	pts := [][2]float64{{7.2, 20.6}, {25.0, 9.2}, {13.4, 26.4}, {27.4, 15.4}, {18.8, 32.2}}
+	pts := [][2]float64{{8.0, 21.0}, {26.0, 9.0}, {14.4, 26.8}, {28.4, 15.2}, {19.8, 32.9}}
 	const perSeg = 24
 	var out [][2]float64
 	for i := 0; i < len(pts)-1; i++ {

@@ -6,6 +6,7 @@ require (
 	fyne.io/systray v1.12.2
 	github.com/andybalholm/brotli v1.1.0
 	github.com/dop251/goja v0.0.0-20261227223636-5aa26726fbbb
+	github.com/jchv/go-webview2 v0.0.0-20260205173254-56598839c808
 	github.com/klauspost/compress v1.19.1
 	github.com/metacubex/utls v1.9.0-alpha.1
 	github.com/sagernet/sing v0.9.7-0.20261215065025-7151e5119da6
@@ -67,6 +68,7 @@ require (
 	github.com/huin/goupnp v1.3.0 // indirect
 	github.com/insomniacslk/dhcp v0.0.0-20260220084031-5adc3eb26f91 // indirect
 	github.com/jackpal/go-nat-pmp v1.0.2 // indirect
+	github.com/jchv/go-winloader v0.0.0-20250406163304-c1995be93bd1 // indirect
 	github.com/jsimonetti/rtnetlink v1.4.1 // indirect
 	github.com/klauspost/cpuid/v2 v2.3.0 // indirect
 	github.com/koron/go-ssdp v0.0.4 // indirect
