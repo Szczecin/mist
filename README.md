@@ -1,6 +1,6 @@
 # Mist
 
-面向 Windows 的轻量代理客户端（Go + sing-box），用于**授权范围内的出口检测对照测试**：支持 Clash 订阅（VLESS / AnyTLS / Trojan）、Global / Rule / Direct 模式、TUN（IPv4 + IPv6、DNS 劫持、路由排除、DoH via node）、多配置方案、Stealth 指纹（默认 `chrome159` uTLS，订阅拉取同样伪装 Chrome 159 HTTP/2）、订阅分组（select / url-test / fallback / load-balance）、GEOSITE / GEOIP / 逻辑规则、节点暴露面审计、WebDAV 加密备份、深链导入、中英文界面与系统托盘。**所有有网络副作用的功能默认关闭。**
+面向 Windows 的轻量代理客户端（Go + sing-box），用于**授权范围内的出口检测对照测试**：支持 Clash 订阅（VLESS / AnyTLS / Trojan）、Global / Rule / Direct 模式、TUN（IPv4 + IPv6、DNS 劫持、路由排除、DoH via node）、多配置方案、Stealth 指纹（默认 `chrome159` uTLS，订阅拉取同样伪装 Chrome 159 HTTP/2）、订阅分组（select / url-test / fallback / load-balance）、GEOSITE / GEOIP / 逻辑规则、节点暴露面审计、WebDAV 加密备份、深链导入、中英文界面、系统托盘与随桌面壁纸自适应的毛玻璃界面。**所有有网络副作用的功能默认关闭。**
 
 > 仅用于自有实验网段 / 受控出口，对自有检测设备做识别能力验证。不要在未授权的网络使用。
 
@@ -253,3 +253,13 @@ GPL-3.0-or-later（因依赖并内嵌 GPL 的 sing-box），见 `LICENSE`、`NOT
 - **弹窗**：白色卡片 20px 圆角 + 柔和投影，遮罩 `rgba(16,24,40,.32)` + `blur(4px)`；弹窗 Tab 行为浅灰条 + 白色 pill。
 - **Logo**：保留简洁的「三道雾线」图样并做一点收敛——上下两条波浪略淡，中间一条在右端接上带细光环的琥珀色节点（雾的尽头是节点）；松绿底 `#3C7D6D → #245A4D`。同步更新 favicon 与托盘 ICO（`tray_icon.go` 三波浪 + 节点光环）。
 - 所有功能、元素 ID、无障碍规则（焦点环、reduced-motion、hover 门控、Esc/焦点陷阱）未变；Chrome headless 1280×860 核对亮色/暗色主界面、设置 TUN 页与审计弹窗。
+
+## 2026-12-29 · 毛玻璃质感 / 跟随桌面壁纸配色 / 浅色新 Logo
+
+- **壁纸取色**：新增 `wallpaper_windows.go` 与 `GET /api/wallpaper`（需 UI token）。后端用 `SystemParametersInfoW(SPI_GETDESKWALLPAPER)` 定位当前壁纸（`TranscodedWallpaper`、`CachedFiles` 兜底，支持 jpg/png/gif；开发时可用 `MIST_WALLPAPER=<图片>` 覆盖），在 88×88 网格上提取「中性主色 + 最多 4 个色相簇」及权重并缓存（壁纸文件签名变化或 2 秒 TTL 后重读；单文件上限 128 MiB / 1.2 亿像素）。
+- **配色融合**：前端每 6 秒及窗口聚焦/可见时刷新。壁纸中最有彩度的色相簇（权重 × 色度）生成强调色，最多 4 个不同色相生成极光色斑；亮色主题转为低饱和粉彩（HSL 亮度约 74–77%），暗色主题转为深宝石色（约 36–42%），同时重算主按钮渐变/投影、选中行、焦点环与玻璃背景色。取色失败时回退内置松绿调色板。当前桌面壁纸（白底 + 玫红头发 + 青蓝衣服 + 淡紫音符）实测得到玫红强调色与粉/青/紫/暖橙四色光斑。
+- **毛玻璃与不透明度层次**：`body::before` 为 4 枚显式半径圆形光斑 + 中央柔光；`body::after` 叠加 180px SVG feTurbulence 颗粒（`soft-light`，亮 .60 / 暗 .55）。侧栏 .42、台账 .34、顶栏 .38、弹窗 .72（暗色 .44/.36/.40/.74）不同透明度玻璃层 + `backdrop-filter: blur(20–40px) saturate(180–190%)` + 斜向高光 `--sheen` + 1px 半透明高光边与内阴影；不支持 `backdrop-filter` 时回退不透明玻璃。
+- **控件**：药丸轨道 + 凸起选中 pill（高光内阴影）；按钮/输入框/圆形图标按钮为半透明玻璃 + 内高光；开关带内阴影与高光旋钮；节点行 hover 半透明玻璃、选中为强调色淡染 + 左侧色条；弹窗 Tab 为药丸；圆角 22/16/12px。
+- **浅色新 Logo**：圆角底板改为偏浅薄荷白渐变 `#FFFFFF → #EFF7F3 → #C4DFD4` + 细深松绿描边与白色内描边；三道雾线改为**两端收尖的渐变丝带**（`#123F35 → #2E7D6A`，中间丝带最粗并连向带光环的琥珀节点 `#E09A32`）。同步更新侧栏 SVG、favicon 与 `tray_icon.go`（4× 超采样运行时 ICO，新增 `tray_icon_test.go` 校验 ICO 结构与浅色底板）。
+- **新增测试**：`wallpaper_test.go`（合成图主色/暗色/纯色提取、`MIST_WALLPAPER` 覆盖、缓存、鉴权与 405）、`tray_icon_test.go`；`go vet` 0 警告，全量测试通过。
+- Chrome headless 1280×860 核对亮/暗主界面、设置 TUN/外观弹窗与审计弹窗；默认读取本机实际桌面壁纸取色。

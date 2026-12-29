@@ -771,6 +771,7 @@ func (a *App) handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", a.handleIndex)
 	mux.HandleFunc("/api/state", a.auth(a.handleState))
+	mux.HandleFunc("/api/wallpaper", a.auth(a.handleWallpaper))
 	mux.HandleFunc("/api/logs", a.auth(a.handleLogs))
 	mux.HandleFunc("/api/traffic", a.auth(a.handleTraffic))
 	mux.HandleFunc("/api/subscription", a.auth(a.handleSubscription))
