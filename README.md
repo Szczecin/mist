@@ -1,6 +1,6 @@
 # Mist
 
-面向 Windows 的轻量代理客户端（Go + sing-box），用于**授权范围内的出口检测对照测试**：支持 Clash 订阅（VLESS / AnyTLS / Trojan）、Global / Rule / Direct 模式、TUN（IPv4 + IPv6、DNS 劫持、路由排除、DoH via node）、多配置方案、Stealth 指纹（默认 `chrome159` uTLS，订阅拉取同样伪装 Chrome 159 HTTP/2）、订阅分组（select / url-test / fallback / load-balance）、GEOSITE / GEOIP / 逻辑规则、节点暴露面审计、WebDAV 加密备份、深链导入、中英文界面、系统托盘与随桌面壁纸自适应的毛玻璃界面。**所有有网络副作用的功能默认关闭。**
+面向 Windows 的轻量代理客户端（Go + sing-box），用于**授权范围内的出口检测对照测试**：支持 Clash 订阅（VLESS / AnyTLS / Trojan）、Global / Rule / Direct 模式、TUN（IPv4 + IPv6、DNS 劫持、路由排除、DoH via node）、多配置方案、Stealth 指纹（默认 `chrome159` uTLS，订阅拉取同样伪装 Chrome 159 HTTP/2）、订阅分组（select / url-test / fallback / load-balance）、GEOSITE / GEOIP / 逻辑规则、节点暴露面审计、WebDAV 加密备份、深链导入、中英文界面、系统托盘、白纸素描排线毛玻璃界面与自绘无边框 WebView2 窗口。**所有有网络副作用的功能默认关闭。**
 
 > 仅用于自有实验网段 / 受控出口，对自有检测设备做识别能力验证。不要在未授权的网络使用。
 
@@ -272,3 +272,10 @@ GPL-3.0-or-later（因依赖并内嵌 GPL 的 sing-box），见 `LICENSE`、`NOT
 - **Logo 底色与笔触跟随 UI**：`--logo-tile-1/2/3`、`--logo-ink-1/2`、`--logo-dot`、`--logo-border`、`--logo-highlight`、`--logo-halo` 由 `applyWallpaperTheme()` 统一计算——亮色主题为带强调色相的浅色玻璃底板 + 深墨笔触，暗色主题为深色染色玻璃底板 + 浅色笔触，与当前主题/壁纸同步。`updateFavicon()` 动态重绘 favicon 为同款配色；`tray_icon.go` 用相同笔触几何（等半径圆并集模拟变宽笔触）与同一套壁纸强调色规则渲染 16/32px ICO。
 - **动态性说明与验证**：界面颜色不是固定的——后端按壁纸签名（路径/大小/mtime）缓存并在变化时重读，前端每 6 秒及窗口聚焦/可见时刷新。已用同一运行实例把 `MIST_WALLPAPER` 指向的测试壁纸从当前插画替换为蓝/绿/橙/紫测试图，确认强调色、顶栏、极光与 Logo 自动切换（未改动系统真实壁纸）。
 - 测试：`go vet` 0 警告，全量测试通过；Chrome headless 1280×860 核对亮/暗主界面、外观弹窗、暗色 TUN 弹窗与换壁纸后的界面。
+
+## 2026-12-30 · 白纸素描排线毛玻璃 / 自绘标题栏 / 无边框 WebView2 窗口
+
+- **白纸 + 素描斜向排线 + 毛玻璃**：亮色底色 `#F6F5F1`，全屏叠加手绘风斜向排线（SVG mask，96px 无缝平铺，线条粗细/弯曲/透明度随机，黑色 `#0E100E`）；暗色主题反相为深色纸 + 浅色排线。侧栏/台账/顶栏/流量条/弹窗为不同透明度玻璃（`--glass-1..4` 亮色 .48/.44/.58/.82、暗色 .52/.48/.58/.84）+ `backdrop-filter: blur(8–14px)` + 斜向高光/内阴影/轻微颗粒；排线在玻璃后虚化成斜向条纹，在间隙与边距保持清晰。所有控件改为黑白单色（主按钮墨黑渐变，暗色主题白底黑字）。壁纸取色代码（`wallpaper_windows.go`、`/api/wallpaper` 与前端逻辑）已移除。
+- **Logo「素描底板 + 手绘 w + 右上角墨点」**：白色圆角底板铺细斜向排线；中央为手绘 w 变宽笔触；右上角新增实心墨点（r 2.75），外圈按圆点轮廓（r 4.35）在底板与排线上挖空留白，形成与未遮住排线间的间隔。暗色主题为深色底板 + 浅色排线与墨点。favicon 与 `tray_icon.go`（4× 超采样 ICO：排线、w、挖空圆、墨点）同步更新。
+- **自绘标题栏 / 无边框 WebView2 窗口（修复最上栏不随 UI 变化）**：新增 `window_windows.go`，默认用进程内 WebView2 窗口（`github.com/jchv/go-webview2`，内嵌 WebView2Loader；不可用时自动回退 Chrome/Edge `--app`）。Win32 去掉系统标题栏（`WS_POPUP | WS_THICKFRAME`，保留缩放与圆角），页面顶部绘制 38px 自定义 `.titlebar`（Logo + Mist + 最小化/最大化/关闭到托盘），随浅/暗主题变化。拖动经页面 pointer 事件调用 `window.mistWin('dragStart'/'dragMove'/'dragEnd')`，Go 侧用 `GetCursorPos` + `SetWindowPos` 实现（DPI 无关、最大化拖动先还原）；最小化/最大化/隐藏到托盘同样由绑定处理；任务栏图标由 `CreateIconFromResourceEx` 使用运行时 ICO。重复运行 `mist.exe` 通过鉴权 `POST /api/window/show` 唤回窗口；`--no-open`/`--silent` 与 Chrome 回退保留。
+- **测试与验证**：新增 `window_test.go`（`/api/window/show` 请求方法/token/403/不可达）并移除 `wallpaper_test.go`；`go vet` 0 警告，全量测试通过。Chrome headless 1280×860 核对亮/暗主界面与 TUN 弹窗；WebView2 真实窗口验证亮/暗渲染、标题栏拖动、最大化/还原、关闭隐藏及重复启动唤回。

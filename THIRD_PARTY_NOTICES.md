@@ -18,6 +18,8 @@ Resolved through `go.mod` / `go.sum`; each module carries its own license:
 - `github.com/metacubex/utls` — BSD-3-Clause (uTLS fork)
 - `github.com/dop251/goja` — MIT
 - `fyne.io/systray` — Apache-2.0
+- `github.com/jchv/go-webview2` — MIT (pure-Go WebView2 bindings; embeds the Microsoft WebView2Loader redistributable from the WebView2 SDK, BSD-style license)
+- `github.com/jchv/go-winloader` — MIT (embedded DLL loader used by go-webview2)
 - `golang.org/x/crypto`, `golang.org/x/net`, `golang.org/x/sys`, `golang.org/x/text` — BSD-3-Clause
 - `gopkg.in/yaml.v3` — MIT / Apache-2.0
 - `github.com/andybalholm/brotli` — BSD-2-Clause

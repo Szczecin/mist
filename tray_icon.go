@@ -6,13 +6,11 @@ import (
 	"image"
 	"image/png"
 	"math"
-	"strconv"
-	"strings"
 )
 
 // makeTrayICO renders a small 16/32 px ICO (PNG-compressed entries) at runtime:
-// a light glass tile tinted from the desktop wallpaper, with a freehand ink
-// stroke (mist "w") that ends in an ink dot.
+// a white sketch tile with diagonal hatch lines, a freehand ink "w" and an ink
+// dot in the top-right corner whose knockout gap cuts the hatch lines.
 func makeTrayICO() []byte {
 	png16 := renderTrayPNG(16)
 	png32 := renderTrayPNG(32)
@@ -40,14 +38,6 @@ func writeICODirEntry(buf *bytes.Buffer, size, length, offset uint32) {
 	_ = binary.Write(buf, binary.LittleEndian, uint32(offset)) // image offset
 }
 
-// trayLogoColors holds the light-theme logo palette derived from the current
-// desktop wallpaper (same hue rules as the UI's applyWallpaperTheme).
-type trayLogoColors struct {
-	tile1, tile2, tile3 [3]float64
-	ink1, ink2, dot     [3]float64
-	border, halo        [3]float64
-}
-
 func rgb255(hex uint32) [3]float64 {
 	return [3]float64{float64(hex>>16&0xFF) / 255.0, float64(hex>>8&0xFF) / 255.0, float64(hex&0xFF) / 255.0}
 }
@@ -61,163 +51,38 @@ func blendRGB(c, over [3]float64, alpha float64) [3]float64 {
 	return [3]float64{c[0] + (over[0]-c[0])*alpha, c[1] + (over[1]-c[1])*alpha, c[2] + (over[2]-c[2])*alpha}
 }
 
-func hslToRGB(h, s, l float64) [3]float64 {
-	h = math.Mod(math.Mod(h, 360)+360, 360)
-	s = clampF(s, 0, 1)
-	l = clampF(l, 0, 1)
-	c := (1 - math.Abs(2*l-1)) * s
-	hp := h / 60
-	x := c * (1 - math.Abs(math.Mod(hp, 2)-1))
-	var r, g, b float64
-	switch {
-	case hp < 1:
-		r, g = c, x
-	case hp < 2:
-		r, g = x, c
-	case hp < 3:
-		g, b = c, x
-	case hp < 4:
-		g, b = x, c
-	case hp < 5:
-		r, b = x, c
-	default:
-		r, b = c, x
+// Logo geometry in the 40x40 viewBox shared with the SVG logo.
+var (
+	trayTileTop    = rgb255(0xFFFFFF)
+	trayTileMid    = rgb255(0xFBFBF8)
+	trayTileBottom = rgb255(0xF1F1EC)
+	trayInkDark    = rgb255(0x0B0D0B)
+	trayInkLight   = rgb255(0x2A2E2A)
+	trayDotColor   = rgb255(0x111311)
+	trayHatchColor = rgb255(0x111311)
+)
+
+const (
+	trayHatchSpace     = 5.0
+	trayDotX           = 30.6
+	trayDotY           = 10.2
+	trayDotRadius      = 2.75
+	trayKnockoutRadius = 4.35
+)
+
+func trayTileColor(vx, vy float64) [3]float64 {
+	const inset = 1.0 // 40 * 0.025
+	diag := clampF(((vx+vy)-2*inset)/(2*(40-2*inset)), 0, 1)
+	if diag < 0.5 {
+		return lerpRGB(trayTileTop, trayTileMid, diag/0.5)
 	}
-	m := l - c/2
-	return [3]float64{r + m, g + m, b + m}
+	return lerpRGB(trayTileMid, trayTileBottom, (diag-0.5)/0.5)
 }
 
-// parseHexRGB converts "#RRGGBB" into 0..255 components.
-func parseHexRGB(s string) (int, int, int, bool) {
-	s = strings.TrimPrefix(strings.TrimSpace(s), "#")
-	if len(s) != 6 {
-		return 0, 0, 0, false
-	}
-	v, err := strconv.ParseUint(s, 16, 32)
-	if err != nil {
-		return 0, 0, 0, false
-	}
-	return int(v >> 16 & 0xFF), int(v >> 8 & 0xFF), int(v & 0xFF), true
-}
-
-func rgbToHSL(r, g, b float64) (h, s, l float64) {
-	r, g, b = r/255, g/255, b/255
-	maxC, minC := math.Max(r, math.Max(g, b)), math.Min(r, math.Min(g, b))
-	l = (maxC + minC) / 2
-	if maxC == minC {
-		return 0, 0, l
-	}
-	d := maxC - minC
-	if l > 0.5 {
-		s = d / (2 - maxC - minC)
-	} else {
-		s = d / (maxC + minC)
-	}
-	switch maxC {
-	case r:
-		h = math.Mod((g-b)/d+6, 6)
-	case g:
-		h = (b-r)/d + 2
-	default:
-		h = (r-g)/d + 4
-	}
-	return h * 60, s, l
-}
-
-func hueDistance(a, b float64) float64 {
-	d := math.Mod(math.Abs(a-b), 360)
-	if d > 180 {
-		d = 360 - d
-	}
-	return d
-}
-
-// trayLogoColorsFromPalette derives the light-theme tile/ink palette from the
-// wallpaper palette the same way the UI does. Neutral wallpapers keep pine.
-func trayLogoColorsFromPalette(pal wallpaperPalette) trayLogoColors {
-	accentH, accentS := 168.0, 0.38
-	neutral := true
-	type chromaColor struct {
-		h, s, chroma, w float64
-	}
-	var cols []chromaColor
-	if pal.OK {
-		weights := pal.Weights
-		for i, hex := range pal.Colors {
-			r, g, b, ok := parseHexRGB(hex)
-			if !ok {
-				continue
-			}
-			ch := (float64(maxInt(r, maxInt(g, b))) - float64(minInt(r, minInt(g, b)))) / 255
-			h, s, l := rgbToHSL(float64(r), float64(g), float64(b))
-			if ch < 0.10 || l < 0.06 || l > 0.94 {
-				continue
-			}
-			w := 0.04
-			if i < len(weights) && weights[i] > 0 {
-				w = weights[i]
-			}
-			cols = append(cols, chromaColor{h, s, ch, w})
-		}
-	}
-	if len(cols) > 0 {
-		neutral = false
-		best := cols[0]
-		bestScore := cols[0].w * (0.35 + cols[0].chroma)
-		for _, c := range cols[1:] {
-			if sc := c.w * (0.35 + c.chroma); sc > bestScore {
-				best, bestScore = c, sc
-			}
-		}
-		sx, sy := 0.0, 0.0
-		for _, c := range cols {
-			if hueDistance(c.h, best.h) <= 34 {
-				w := c.w * (0.4 + c.chroma)
-				rad := c.h * math.Pi / 180
-				sx += math.Cos(rad) * w
-				sy += math.Sin(rad) * w
-			}
-		}
-		if math.Abs(sx)+math.Abs(sy) > 1e-6 {
-			accentH = math.Mod(math.Atan2(sy, sx)*180/math.Pi+360, 360)
-		}
-		accentS = clampF(best.s, 0.25, 0.9)
-	}
-	aS := 0.30
-	if !neutral {
-		aS = clampF(0.24+accentS*0.20, 0.26, 0.38)
-	}
-	ts := clampF(aS*0.8+0.14, 0.20, 0.46)
-	return trayLogoColors{
-		tile1:  hslToRGB(accentH, ts, 0.972),
-		tile2:  hslToRGB(accentH, ts+0.03, 0.922),
-		tile3:  hslToRGB(accentH, ts+0.06, 0.842),
-		ink1:   hslToRGB(accentH, clampF(aS+0.10, 0.28, 0.46), 0.22),
-		ink2:   hslToRGB(accentH, clampF(aS+0.06, 0.26, 0.42), 0.375),
-		dot:    hslToRGB(accentH, clampF(aS+0.16, 0.32, 0.52), 0.42),
-		halo:   hslToRGB(accentH, clampF(aS+0.10, 0.28, 0.46), 0.42),
-		border: hslToRGB(accentH, clampF(aS+0.05, 0.26, 0.40), 0.22),
-	}
-}
-
-func maxInt(a, b int) int {
-	if a > b {
-		return a
-	}
-	return b
-}
-
-func minInt(a, b int) int {
-	if a < b {
-		return a
-	}
-	return b
-}
-
-// trayStrokeCenterline returns the freehand "w" centerline in the 40x40
-// viewBox shared with the SVG logo (Catmull-Rom through five pen points).
+// trayStrokeCenterline returns the freehand "w" centerline (Catmull-Rom
+// through five pen points).
 func trayStrokeCenterline() [][2]float64 {
-	pts := [][2]float64{{8.1, 14.4}, {12.9, 26.6}, {18.5, 15.2}, {23.9, 26.8}, {30.5, 12.8}}
+	pts := [][2]float64{{7.2, 16.6}, {11.6, 27.6}, {17.1, 17.8}, {22.4, 28.4}, {27.8, 16.2}}
 	const perSeg = 24
 	var out [][2]float64
 	for i := 0; i < len(pts)-1; i++ {
@@ -268,6 +133,24 @@ func trayStrokeDiscs() []trayDisc {
 	return discs
 }
 
+type trayHatchLine struct {
+	c, amp, phase, width, opacity float64
+}
+
+var trayHatchLines = buildTrayHatchLines()
+
+func buildTrayHatchLines() []trayHatchLine {
+	var lines []trayHatchLine
+	for i := 0; 1.0+float64(i)*trayHatchSpace < 80; i++ {
+		amp := 0.35 + float64((i*37)%10)/22.0
+		phase := float64((i*53)%360) * math.Pi / 180
+		width := 0.55 + float64((i*29)%10)/18.0
+		opacity := 0.34 + float64((i*17)%10)/28.0
+		lines = append(lines, trayHatchLine{1.0 + float64(i)*trayHatchSpace, amp, phase, width, opacity})
+	}
+	return lines
+}
+
 // roundBoxSDF returns the signed distance from (px,py) to a rounded box centred
 // at (cx,cy) with half extents (hx,hy) and corner radius r. Negative is inside.
 func roundBoxSDF(px, py, cx, cy, hx, hy, r float64) float64 {
@@ -280,9 +163,7 @@ func renderTrayPNG(size int) []byte {
 	const ss = 4
 	w := size * ss
 	img := image.NewRGBA(image.Rect(0, 0, w, w))
-	lc := trayLogoColorsFromPalette(currentWallpaperPalette())
 	discs := trayStrokeDiscs()
-	white := [3]float64{1, 1, 1}
 
 	for py := 0; py < w; py++ {
 		for px := 0; px < w; px++ {
@@ -292,43 +173,46 @@ func renderTrayPNG(size int) []byte {
 
 			// rounded square mask
 			const inset = 0.025
-			const r = 0.275
+			const r = 0.2875
 			dEdge := roundBoxSDF(x, y, 0.5, 0.5, 0.5-inset, 0.5-inset, r)
 			if dEdge > 0 {
 				continue // transparent outside the rounded tile
 			}
-			// light diagonal glass-tile gradient
-			diag := clampF((x+y-2*inset)/(2*(1-2*inset)), 0, 1)
-			var col [3]float64
-			if diag < 0.5 {
-				col = lerpRGB(lc.tile1, lc.tile2, diag/0.5)
-			} else {
-				col = lerpRGB(lc.tile2, lc.tile3, (diag-0.5)/0.5)
-			}
-			// hairline border for definition on light and dark taskbars
-			if dEdge > -0.028 {
-				col = blendRGB(col, lc.border, 0.22)
+			vx, vy := x*40, y*40
+			col := trayTileColor(vx, vy)
+			const borderWidth = 0.032
+			if dEdge > -borderWidth {
+				col = blendRGB(col, trayHatchColor, 0.14)
 			}
 
-			// glyph coordinates in the 40x40 viewBox
-			vx, vy := x*40, y*40
-			// soft ink halo around the final dot
-			if math.Hypot(vx-30.65, vy-12.5) <= 3.6 {
-				col = blendRGB(col, lc.halo, 0.20)
+			// diagonal sketch hatch lines (y = c - x + wobble)
+			hatchAlpha := 0.9
+			if size <= 16 {
+				hatchAlpha = 0.62 // keep the 16 px icon readable
 			}
-			// freehand brush stroke (union of variable-radius discs)
-			for _, d := range discs {
-				if math.Hypot(vx-d.x, vy-d.y) <= d.r {
-					col = lerpRGB(lc.ink1, lc.ink2, (vx-7)/26)
+			for _, ln := range trayHatchLines {
+				yc := ln.c - vx + ln.amp*math.Sin(2*math.Pi*vx/40+ln.phase)
+				if math.Abs(vy-yc) <= ln.width*0.5*math.Sqrt2 {
+					col = blendRGB(col, trayHatchColor, ln.opacity*hatchAlpha)
 					break
 				}
 			}
-			// ink dot where the stroke ends + specular highlight
-			if math.Hypot(vx-30.65, vy-12.5) <= 2.3 {
-				col = lc.dot
+
+			// knockout gap + ink dot in the top-right corner
+			dDot := math.Hypot(vx-trayDotX, vy-trayDotY)
+			if dDot <= trayKnockoutRadius {
+				col = trayTileColor(vx, vy)
 			}
-			if math.Hypot(vx-29.88, vy-11.72) <= 1.05 {
-				col = blendRGB(col, white, 0.55)
+
+			// freehand brush stroke (union of variable-radius discs)
+			for _, d := range discs {
+				if math.Hypot(vx-d.x, vy-d.y) <= d.r {
+					col = lerpRGB(trayInkDark, trayInkLight, (vx-6)/26)
+					break
+				}
+			}
+			if dDot <= trayDotRadius {
+				col = trayDotColor
 			}
 			i := img.PixOffset(px, py)
 			img.Pix[i] = uint8(col[0] * 255)
@@ -382,4 +266,18 @@ func clampF(v, lo, hi float64) float64 {
 		return hi
 	}
 	return v
+}
+
+func maxInt(a, b int) int {
+	if a > b {
+		return a
+	}
+	return b
+}
+
+func minInt(a, b int) int {
+	if a < b {
+		return a
+	}
+	return b
 }

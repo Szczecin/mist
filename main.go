@@ -78,7 +78,9 @@ func main() {
 			}
 			if !*noOpen && !*silent {
 				tok, _ := readUITokenFile()
-				openAppWindow(uiURL, tok)
+				if !requestShowExistingWindow(uiURL, tok) {
+					openBrowserWindow(uiURL, tok)
+				}
 			}
 			return
 		}
@@ -145,7 +147,7 @@ func main() {
 	log.Printf("Mist UI: %s", uiURL)
 	log.Printf("Local proxy will listen on 127.0.0.1:%d once started", cfg.MixedPort)
 	if !*noOpen && !*silent {
-		openAppWindow(uiURL, app.token)
+		openMistWindow(uiURL, app.token)
 	}
 
 	sigCh := make(chan os.Signal, 1)
@@ -206,12 +208,12 @@ func fatalBox(title, text string) {
 	_, _, _ = msgBox.Call(0, uintptr(unsafe.Pointer(m)), uintptr(unsafe.Pointer(t)), 0x10)
 }
 
-// openAppWindow tries to launch a Chrome/Edge app window (no tabs / address
-// bar). If neither browser is found, the default browser is used. The UI
-// token is passed in the URL fragment so it never reaches the HTTP server or
-// appears in any HTML response; the page stores it in sessionStorage and
-// strips the fragment from the address immediately.
-func openAppWindow(baseURL, token string) {
+// openBrowserWindow is the fallback UI window launcher: a Chrome/Edge app
+// window (no tabs / address bar). If neither browser is found, the default
+// browser is used. The UI token is passed in the URL fragment so it never
+// reaches the HTTP server or appears in any HTML response; the page stores it
+// in sessionStorage and strips the fragment from the address immediately.
+func openBrowserWindow(baseURL, token string) {
 	url := baseURL
 	if token != "" {
 		url += "#t=" + token

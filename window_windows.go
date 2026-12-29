@@ -1,0 +1,280 @@
+//go:build windows
+
+package main
+
+import (
+	"encoding/binary"
+	"log"
+	"net/http"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"sync"
+	"syscall"
+	"time"
+	"unsafe"
+
+	webview "github.com/jchv/go-webview2"
+)
+
+// The Mist desktop window is a borderless WebView2 host: the page draws its
+// own title bar (so it matches the monochrome sketch UI and the light/dark
+// theme), while WebView2 supplies the Chromium engine. This avoids the
+// default Chrome app window frame, which ignores page theme colors.
+
+var (
+	winUser32 = syscall.NewLazyDLL("user32.dll")
+	winDwmapi = syscall.NewLazyDLL("dwmapi.dll")
+
+	procGetWindowRectW          = winUser32.NewProc("GetWindowRect")
+	procSetWindowPosW           = winUser32.NewProc("SetWindowPos")
+	procShowWindowW             = winUser32.NewProc("ShowWindow")
+	procIsZoomedW               = winUser32.NewProc("IsZoomed")
+	procGetCursorPosW           = winUser32.NewProc("GetCursorPos")
+	procGetWindowLongPtrW       = winUser32.NewProc("GetWindowLongPtrW")
+	procSetWindowLongPtrW       = winUser32.NewProc("SetWindowLongPtrW")
+	procSetForegroundWindowW    = winUser32.NewProc("SetForegroundWindow")
+	procSendMessageW            = winUser32.NewProc("SendMessageW")
+	procCreateIconFromResourceW = winUser32.NewProc("CreateIconFromResourceEx")
+	procDwmSetWindowAttributeW  = winDwmapi.NewProc("DwmSetWindowAttribute")
+)
+
+type winPoint struct{ X, Y int32 }
+type winRect struct{ Left, Top, Right, Bottom int32 }
+
+type mistWindowState struct {
+	mu      sync.Mutex
+	wv      webview.WebView
+	hwnd    uintptr
+	opening bool
+}
+
+var mistWin mistWindowState
+
+var mistDrag struct {
+	mu     sync.Mutex
+	offX   int32
+	offY   int32
+	active bool
+}
+
+// openMistWindow opens (or re-shows) the in-process WebView2 window. If
+// WebView2 is unavailable it falls back to a Chrome/Edge app window.
+func openMistWindow(baseURL, token string) {
+	url := baseURL
+	if token != "" {
+		url += "#t=" + token
+	}
+	mistWin.mu.Lock()
+	if mistWin.hwnd != 0 {
+		hwnd := mistWin.hwnd
+		mistWin.mu.Unlock()
+		showMistWindow(hwnd)
+		return
+	}
+	if mistWin.opening {
+		mistWin.mu.Unlock()
+		return
+	}
+	mistWin.opening = true
+	mistWin.mu.Unlock()
+
+	go func() {
+		runtime.LockOSThread()
+		defer runtime.UnlockOSThread()
+		if runMistWindow(url) {
+			return
+		}
+		mistWin.mu.Lock()
+		mistWin.opening = false
+		mistWin.mu.Unlock()
+		log.Printf("webview2 unavailable; falling back to browser app window")
+		openBrowserWindow(baseURL, token)
+	}()
+}
+
+func runMistWindow(url string) bool {
+	dataPath := ""
+	if local := os.Getenv("LOCALAPPDATA"); local != "" {
+		dataPath = filepath.Join(local, "Mist", "webview2")
+		_ = os.MkdirAll(dataPath, 0o700)
+	}
+	w := webview.NewWithOptions(webview.WebViewOptions{
+		DataPath:  dataPath,
+		AutoFocus: true,
+		WindowOptions: webview.WindowOptions{
+			Title:  "Mist",
+			Width:  1240,
+			Height: 820,
+			Center: true,
+		},
+	})
+	if w == nil {
+		return false
+	}
+	hwnd := uintptr(w.Window())
+	makeMistWindowBorderless(hwnd)
+	setMistWindowIcon(hwnd)
+	bindMistWindowActions(w, hwnd)
+
+	mistWin.mu.Lock()
+	mistWin.wv = w
+	mistWin.hwnd = hwnd
+	mistWin.opening = false
+	mistWin.mu.Unlock()
+
+	w.Navigate(url)
+	w.Run()
+
+	mistWin.mu.Lock()
+	if mistWin.hwnd == hwnd {
+		mistWin.wv = nil
+		mistWin.hwnd = 0
+	}
+	mistWin.mu.Unlock()
+	return true
+}
+
+// requestShowExistingWindow asks a running Mist instance to show its window
+// again (used when mist.exe is launched a second time). It returns false if no
+// instance answered.
+func requestShowExistingWindow(baseURL, token string) bool {
+	req, err := http.NewRequest(http.MethodPost, strings.TrimRight(baseURL, "/")+"/api/window/show", nil)
+	if err != nil {
+		return false
+	}
+	req.Header.Set("X-Mist-Token", token)
+	client := &http.Client{Timeout: 2000 * time.Millisecond}
+	resp, err := client.Do(req)
+	if err != nil {
+		return false
+	}
+	resp.Body.Close()
+	return resp.StatusCode == http.StatusOK
+}
+
+func showMistWindow(hwnd uintptr) {
+	if z, _, _ := procIsZoomedW.Call(hwnd); z != 0 {
+		procShowWindowW.Call(hwnd, 9) // SW_RESTORE
+	} else {
+		procShowWindowW.Call(hwnd, 5) // SW_SHOW
+	}
+	procSetForegroundWindowW.Call(hwnd)
+}
+
+// makeMistWindowBorderless strips the native caption/frame and keeps the
+// resize border, so the page itself provides the title bar.
+func makeMistWindowBorderless(hwnd uintptr) {
+	const (
+		gwlStyle        = ^uintptr(15) // GWL_STYLE (-16)
+		wsCaption       = 0x00C00000
+		wsVisible       = 0x10000000
+		wsPopup         = 0x80000000
+		wsThickFrame    = 0x00040000
+		wsMinimizeBox   = 0x00020000
+		wsMaximizeBox   = 0x00010000
+		wsSysMenu       = 0x00080000
+		swpFrameChanged = 0x0020
+		swpNoMove       = 0x0002
+		swpNoSize       = 0x0001
+		swpNoZOrder     = 0x0004
+	)
+	style, _, _ := procGetWindowLongPtrW.Call(hwnd, gwlStyle)
+	style &^= wsCaption
+	style |= wsVisible | wsPopup | wsThickFrame | wsMinimizeBox | wsMaximizeBox | wsSysMenu
+	procSetWindowLongPtrW.Call(hwnd, gwlStyle, style)
+	procSetWindowPosW.Call(hwnd, 0, 0, 0, 0, 0, swpFrameChanged|swpNoMove|swpNoSize|swpNoZOrder)
+	// Prefer rounded corners on Windows 11; ignored on older builds.
+	corner := uint32(2) // DWMWCP_ROUND
+	procDwmSetWindowAttributeW.Call(hwnd, 33, uintptr(unsafe.Pointer(&corner)), 4)
+}
+
+// setMistWindowIcon applies the runtime-rendered ICO as small/large window
+// icons (taskbar, Alt+Tab).
+func setMistWindowIcon(hwnd uintptr) {
+	ico := makeTrayICO()
+	if len(ico) < 6+16*2 {
+		return
+	}
+	set := func(entry int, kind uintptr) {
+		off := 6 + entry*16
+		size := binary.LittleEndian.Uint32(ico[off+8 : off+12])
+		pos := binary.LittleEndian.Uint32(ico[off+12 : off+16])
+		if size == 0 || int(pos+size) > len(ico) {
+			return
+		}
+		data := ico[pos : pos+size]
+		h, _, _ := procCreateIconFromResourceW.Call(uintptr(unsafe.Pointer(&data[0])), uintptr(len(data)), 1, 0x00030000, 0, 0, 0)
+		if h != 0 {
+			procSendMessageW.Call(hwnd, 0x0080 /* WM_SETICON */, kind, h)
+		}
+	}
+	set(0, 0) // ICON_SMALL (16 px)
+	set(1, 1) // ICON_BIG (32 px)
+}
+
+// bindMistWindowActions exposes window controls to the page as the JS
+// function window.mistWin(action).
+func bindMistWindowActions(w webview.WebView, hwnd uintptr) {
+	_ = w.Bind("mistWin", func(action string) string {
+		switch action {
+		case "min":
+			procShowWindowW.Call(hwnd, 6) // SW_MINIMIZE
+		case "max":
+			if z, _, _ := procIsZoomedW.Call(hwnd); z != 0 {
+				procShowWindowW.Call(hwnd, 9) // SW_RESTORE
+			} else {
+				procShowWindowW.Call(hwnd, 3) // SW_MAXIMIZE
+			}
+		case "close":
+			procShowWindowW.Call(hwnd, 0) // SW_HIDE (keep running in tray)
+		case "dragStart":
+			var pt winPoint
+			if ok, _, _ := procGetCursorPosW.Call(uintptr(unsafe.Pointer(&pt))); ok != 0 {
+				restored := false
+				if z, _, _ := procIsZoomedW.Call(hwnd); z != 0 {
+					procShowWindowW.Call(hwnd, 9) // SW_RESTORE
+					restored = true
+				}
+				var rc winRect
+				if ok2, _, _ := procGetWindowRectW.Call(hwnd, uintptr(unsafe.Pointer(&rc))); ok2 != 0 {
+					offX := pt.X - rc.Left
+					offY := pt.Y - rc.Top
+					if restored {
+						// Keep the cursor inside the restored window's title bar.
+						if offX < 40 || offX > rc.Right-rc.Left-40 {
+							offX = (rc.Right - rc.Left) / 2
+						}
+						if offY < 0 || offY > 34 {
+							offY = 19
+						}
+					}
+					mistDrag.mu.Lock()
+					mistDrag.offX = offX
+					mistDrag.offY = offY
+					mistDrag.active = true
+					mistDrag.mu.Unlock()
+				}
+			}
+		case "dragMove":
+			mistDrag.mu.Lock()
+			active, ox, oy := mistDrag.active, mistDrag.offX, mistDrag.offY
+			mistDrag.mu.Unlock()
+			if active {
+				var pt winPoint
+				if ok, _, _ := procGetCursorPosW.Call(uintptr(unsafe.Pointer(&pt))); ok != 0 {
+					const swpNoSize = 0x0001
+					const swpNoZOrder = 0x0004
+					const swpNoActivate = 0x0010
+					procSetWindowPosW.Call(hwnd, 0, uintptr(int(pt.X-ox)), uintptr(int(pt.Y-oy)), 0, 0, swpNoSize|swpNoZOrder|swpNoActivate)
+				}
+			}
+		case "dragEnd":
+			mistDrag.mu.Lock()
+			mistDrag.active = false
+			mistDrag.mu.Unlock()
+		}
+		return ""
+	})
+}
