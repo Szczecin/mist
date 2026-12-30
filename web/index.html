@@ -5,13 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mist</title>
 <script>try{var _t=localStorage.getItem('mist-theme');if(_t==='light'||_t==='dark')document.documentElement.dataset.theme=_t;}catch(e){}</script>
-<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2040%2040'%3E%3Cdefs%3E%3Cmask%20id%3D'm'%3E%3Crect%20width%3D'40'%20height%3D'40'%20fill%3D'%23fff'%2F%3E%3Ccircle%20cx%3D'29.4'%20cy%3D'8.4'%20r%3D'7'%20fill%3D'%23000'%2F%3E%3C%2Fmask%3E%3C%2Fdefs%3E%3Crect%20width%3D'40'%20height%3D'40'%20rx%3D'11.5'%20fill%3D'%23FFFFFF'%2F%3E%3Crect%20x%3D'.5'%20y%3D'.5'%20width%3D'39'%20height%3D'39'%20rx%3D'11'%20fill%3D'none'%20stroke%3D'%230D100F'%20stroke-opacity%3D'.14'%2F%3E%3Cg%20mask%3D'url(%23m)'%20fill%3D'none'%20stroke%3D'%230D100F'%20stroke-width%3D'6'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M8.7%2021.2L29.4%208.4L14.0%2027.8L23.296%2022.288L18.5%2033.2'%2F%3E%3C%2Fg%3E%3Ccircle%20cx%3D'29.4'%20cy%3D'8.4'%20r%3D'4.4'%20fill%3D'%230D100F'%2F%3E%3C%2Fsvg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2040%2040'%3E%3Crect%20width%3D'40'%20height%3D'40'%20rx%3D'11.5'%20fill%3D'%23FFFFFF'%2F%3E%3Crect%20x%3D'.5'%20y%3D'.5'%20width%3D'39'%20height%3D'39'%20rx%3D'11'%20fill%3D'none'%20stroke%3D'%230D100F'%20stroke-opacity%3D'.14'%2F%3E%3Cg%20fill%3D'none'%20stroke%3D'%230D100F'%20stroke-width%3D'6'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M9.65%2021.2%20L30.35%208.4'%2F%3E%3Cpath%20d%3D'M25.874%2014.039%20L14.95%2027.8%20L24.246%2022.288%20L19.45%2033.2'%2F%3E%3C%2Fg%3E%3Cline%20x1%3D'9.65'%20y1%3D'21.2'%20x2%3D'30.35'%20y2%3D'8.4'%20stroke%3D'%23FFFFFF'%20stroke-width%3D'1.8'%20stroke-linecap%3D'round'%2F%3E%3Ccircle%20cx%3D'13.35'%20cy%3D'8.4'%20r%3D'4.4'%20fill%3D'%230D100F'%2F%3E%3C%2Fsvg%3E">
 <style>
   :root{
     --font:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
     --mono:"Cascadia Mono","Cascadia Code",Consolas,"Courier New",monospace;
     --dur-1:120ms; --dur-2:180ms; --dur-3:240ms;
     --ease:cubic-bezier(.4,0,.2,1); --ease-out:cubic-bezier(.23,1,.32,1);
+    --glass-t:.55; --glass-pct:55;
+    --glass-blur:calc(16px + var(--glass-t) * 24px);
     --sidebar:252px;
     --r-sm:10px; --r-md:12px; --r-lg:16px; --r-xl:22px;
     --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E");
@@ -22,14 +24,14 @@
     --bg:#DDE9E7; --bg-2:#D6E3E0;
     --aurora-1:rgba(226,168,187,.82); --aurora-2:rgba(110,180,174,.76); --aurora-3:rgba(170,160,218,.74); --aurora-4:rgba(236,200,148,.70);
     --text:#030B09; --muted:#213631; --dim:#3F554F;
-    --glass-1:rgba(255,255,255,.38); --glass-2:rgba(255,255,255,.27); --glass-3:rgba(255,255,255,.38); --glass-4:rgba(250,253,252,.82);
-    --top-glass:rgba(255,255,255,.30);
+    --glass-1:rgba(255,255,255,calc(.24 + var(--glass-t) * .28)); --glass-2:rgba(255,255,255,calc(.16 + var(--glass-t) * .26)); --glass-3:rgba(255,255,255,calc(.24 + var(--glass-t) * .28)); --glass-4:rgba(250,253,252,calc(.70 + var(--glass-t) * .22));
+    --top-glass:rgba(255,255,255,calc(.18 + var(--glass-t) * .28));
     --sheen:radial-gradient(120% 90% at 0% 0%, rgba(255,255,255,.62) 0%, rgba(255,255,255,.18) 34%, rgba(255,255,255,0) 62%), linear-gradient(135deg, rgba(255,255,255,.46) 0%, rgba(255,255,255,.10) 22%, rgba(255,255,255,.02) 44%, rgba(255,255,255,0) 62%, rgba(255,255,255,.16) 100%);
     --sheen-soft:radial-gradient(100% 140% at 0% 0%, rgba(255,255,255,.50) 0%, rgba(255,255,255,.10) 38%, rgba(255,255,255,0) 66%), linear-gradient(160deg, rgba(255,255,255,.28) 0%, rgba(255,255,255,0) 46%, rgba(255,255,255,.10) 100%);
     --glass-edge:rgba(255,255,255,.82); --glass-edge-strong:#FFFFFF; --glass-edge-2:rgba(10,40,33,.16);
     --glass-highlight:rgba(255,255,255,.96);
     --line:rgba(10,40,33,.12); --line-strong:rgba(10,40,33,.22);
-    --input:rgba(255,255,255,.86); --input-line:rgba(10,40,33,.22); --input-ph:#3D534D;
+    --input:rgba(255,255,255,.90); --input-line:rgba(10,40,33,.24); --input-ph:#3D534D;
     --input-inset:inset 0 1px 2px rgba(6,26,21,.12), inset 0 1px 0 rgba(255,255,255,.65);
     --accent:#1D5D4E; --accent-2:#2B7463; --accent-3:#164C40; --accent-ink:#FFFFFF;
     --accent-soft:rgba(29,93,78,.14); --accent-line:rgba(29,93,78,.40);
@@ -46,15 +48,16 @@
     --modal-shadow:inset 0 1px 0 rgba(255,255,255,.92), 0 36px 90px -24px rgba(4,22,17,.55), 0 8px 22px rgba(4,22,17,.20);
     --overlay:rgba(6,20,16,.34);
     --focus:rgba(29,93,78,.42);
-    --pill-track:rgba(255,255,255,.34); --pill-active:#FFFFFF; --pill-border:rgba(255,255,255,.72);
+    --pill-track:rgba(255,255,255,.26); --pill-active:rgba(255,255,255,.82); --pill-border:rgba(255,255,255,.72);
     --pill-shadow:inset 0 1px 0 #FFFFFF, 0 1px 2px rgba(7,26,21,.20), 0 4px 9px -2px rgba(7,26,21,.22);
     --track-shadow:inset 0 1px 2px rgba(7,26,21,.14), 0 1px 0 rgba(255,255,255,.50);
-    --btn-bg:rgba(255,255,255,.90); --btn-bg-hover:#FFFFFF;
-    --stop-bg:rgba(255,255,255,.88); --stop-hover:rgba(255,245,243,.98);
-    --field-bg:rgba(255,255,255,.46); --code-bg:rgba(255,255,255,.68); --modal-foot:rgba(255,255,255,.36);
+    --btn-bg:rgba(255,255,255,.64); --btn-bg-hover:rgba(255,255,255,.86);
+    --btn-sheen:linear-gradient(180deg, rgba(255,255,255,.58) 0%, rgba(255,255,255,.16) 52%, rgba(255,255,255,0) 100%);
+    --stop-bg:rgba(255,255,255,.62); --stop-hover:rgba(255,247,245,.86);
+    --field-bg:rgba(255,255,255,.34); --code-bg:rgba(255,255,255,.56); --modal-foot:rgba(255,255,255,.26);
     --toast-bg:rgba(11,24,21,.90); --toast-ink:#F4FAF8;
-    --text-shadow:0 1px 1px rgba(2,12,9,.30), 0 3px 5px -1px rgba(2,12,9,.16);
-    --text-shadow-strong:0 1px 2px rgba(2,12,9,.32), 0 5px 9px -2px rgba(2,12,9,.22);
+    --text-shadow:0 1px 1px rgba(2,12,9,.24);
+    --text-shadow-strong:0 1px 2px rgba(2,12,9,.32);
     --grain-opacity:.28;
   }
   html[data-theme="dark"]{
@@ -62,14 +65,14 @@
     --bg:#070D10; --bg-2:#0A1216;
     --aurora-1:rgba(176,104,138,.64); --aurora-2:rgba(72,152,146,.58); --aurora-3:rgba(118,108,178,.60); --aurora-4:rgba(190,142,94,.52);
     --text:#FFFFFF; --muted:#C8DAD4; --dim:#A4BAB4;
-    --glass-1:rgba(26,37,43,.50); --glass-2:rgba(16,25,30,.36); --glass-3:rgba(36,48,56,.50); --glass-4:rgba(9,15,20,.84);
-    --top-glass:rgba(24,34,40,.42);
+    --glass-1:rgba(26,37,43,calc(.34 + var(--glass-t) * .28)); --glass-2:rgba(16,25,30,calc(.22 + var(--glass-t) * .26)); --glass-3:rgba(36,48,56,calc(.34 + var(--glass-t) * .28)); --glass-4:rgba(9,15,20,calc(.74 + var(--glass-t) * .20));
+    --top-glass:rgba(24,34,40,calc(.28 + var(--glass-t) * .28));
     --sheen:radial-gradient(120% 90% at 0% 0%, rgba(255,255,255,.24) 0%, rgba(255,255,255,.06) 32%, rgba(255,255,255,0) 60%), linear-gradient(135deg, rgba(255,255,255,.16) 0%, rgba(255,255,255,.035) 22%, rgba(255,255,255,0) 46%, rgba(255,255,255,.07) 100%);
     --sheen-soft:radial-gradient(100% 140% at 0% 0%, rgba(255,255,255,.20) 0%, rgba(255,255,255,.04) 36%, rgba(255,255,255,0) 64%), linear-gradient(160deg, rgba(255,255,255,.10) 0%, rgba(255,255,255,0) 50%, rgba(255,255,255,.04) 100%);
     --glass-edge:rgba(255,255,255,.24); --glass-edge-strong:rgba(255,255,255,.42); --glass-edge-2:rgba(255,255,255,.12);
     --glass-highlight:rgba(255,255,255,.30);
     --line:rgba(255,255,255,.11); --line-strong:rgba(255,255,255,.22);
-    --input:rgba(2,7,10,.68); --input-line:rgba(255,255,255,.24); --input-ph:#B4C8C2;
+    --input:rgba(2,7,10,.72); --input-line:rgba(255,255,255,.26); --input-ph:#B4C8C2;
     --input-inset:inset 0 1px 2px rgba(0,0,0,.40), inset 0 1px 0 rgba(255,255,255,.09);
     --accent:#B7E3D6; --accent-2:#D4F0E8; --accent-3:#9BD3C3; --accent-ink:#061712;
     --accent-soft:rgba(183,227,214,.18); --accent-line:rgba(183,227,214,.42);
@@ -86,15 +89,16 @@
     --modal-shadow:inset 0 1px 0 rgba(255,255,255,.22), 0 36px 96px -28px rgba(0,0,0,.8), 0 4px 16px rgba(0,0,0,.35);
     --overlay:rgba(2,7,9,.50);
     --focus:rgba(183,227,214,.44);
-    --pill-track:rgba(255,255,255,.15); --pill-active:rgba(255,255,255,.30); --pill-border:rgba(255,255,255,.26);
+    --pill-track:rgba(255,255,255,.12); --pill-active:rgba(255,255,255,.26); --pill-border:rgba(255,255,255,.26);
     --pill-shadow:inset 0 1px 0 rgba(255,255,255,.40), 0 1px 3px rgba(0,0,0,.48), 0 4px 9px -2px rgba(0,0,0,.40);
     --track-shadow:inset 0 1px 2px rgba(0,0,0,.36), 0 1px 0 rgba(255,255,255,.12);
-    --btn-bg:rgba(255,255,255,.22); --btn-bg-hover:rgba(255,255,255,.32);
-    --stop-bg:rgba(255,255,255,.18); --stop-hover:rgba(150,52,46,.55);
-    --field-bg:rgba(255,255,255,.12); --code-bg:rgba(255,255,255,.16); --modal-foot:rgba(255,255,255,.08);
+    --btn-bg:rgba(255,255,255,.18); --btn-bg-hover:rgba(255,255,255,.30);
+    --btn-sheen:linear-gradient(180deg, rgba(255,255,255,.20) 0%, rgba(255,255,255,.04) 52%, rgba(255,255,255,0) 100%);
+    --stop-bg:rgba(255,255,255,.16); --stop-hover:rgba(168,62,54,.62);
+    --field-bg:rgba(255,255,255,.10); --code-bg:rgba(255,255,255,.14); --modal-foot:rgba(255,255,255,.06);
     --toast-bg:rgba(26,36,42,.94); --toast-ink:#F4F8F7;
-    --text-shadow:0 1px 1px rgba(0,0,0,.62), 0 3px 5px -1px rgba(0,0,0,.38);
-    --text-shadow-strong:0 1px 2px rgba(0,0,0,.68), 0 5px 9px -2px rgba(0,0,0,.46);
+    --text-shadow:0 1px 1px rgba(0,0,0,.52);
+    --text-shadow-strong:0 1px 2px rgba(0,0,0,.60);
     --grain-opacity:.30;
   }
   @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))){
@@ -124,7 +128,7 @@
   :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
   /* ---------- Custom window title bar (WebView2 shell only) ---------- */
-  .titlebar{display:none;align-items:center;height:38px;padding:0 6px 0 12px;flex:0 0 auto;position:relative;z-index:2;background:var(--sheen-soft),var(--top-glass);border-bottom:1px solid var(--line);color:var(--text);box-shadow:inset 0 1px 0 var(--glass-highlight),0 6px 16px -12px rgba(5,22,18,.35);backdrop-filter:blur(18px) saturate(150%);-webkit-backdrop-filter:blur(18px) saturate(150%);user-select:none;-webkit-user-select:none}
+  .titlebar{display:none;align-items:center;height:38px;padding:0 6px 0 12px;flex:0 0 auto;position:relative;z-index:2;background:transparent;border-bottom:none;color:var(--text);box-shadow:none;user-select:none;-webkit-user-select:none}
   body.webview{display:flex;flex-direction:column}
   body.webview .titlebar{display:flex}
   body.webview .app{flex:1 1 auto;min-height:0;height:auto}
@@ -134,18 +138,20 @@
   .tb-drag{flex:1 1 auto;align-self:stretch}
   .tb-controls{display:flex;align-items:center;gap:2px;margin-left:8px}
   .tb-btn{width:38px;height:28px;border:none;border-radius:8px;background:transparent;color:var(--text);display:grid;place-items:center;cursor:pointer;padding:0;text-shadow:none;transition:background var(--dur-1) var(--ease),color var(--dur-1) var(--ease),box-shadow var(--dur-1) var(--ease)}
-  .tb-btn:hover{background:var(--btn-bg);box-shadow:var(--shadow-btn)}
+  .tb-btn:hover{background:var(--btn-sheen),var(--btn-bg);box-shadow:var(--shadow-btn);backdrop-filter:blur(14px) saturate(165%);-webkit-backdrop-filter:blur(14px) saturate(165%)}
   .tb-btn.close:hover{background:#D7352B;color:#FFFFFF}
   .tb-btn svg{width:12px;height:12px;display:block;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
   .app{position:relative;z-index:1;display:grid;grid-template-columns:var(--sidebar) minmax(0,1fr);gap:12px;height:100%;padding:12px}
 
   /* ---------- Sidebar (floating glass sheet) ---------- */
-  .sidebar{position:relative;display:flex;flex-direction:column;min-height:0;border-radius:var(--r-xl);border:1px solid var(--glass-edge);background:var(--sheen),var(--glass-1);box-shadow:var(--shadow-panel);backdrop-filter:blur(30px) saturate(160%);-webkit-backdrop-filter:blur(30px) saturate(160%)}
+  .sidebar{position:relative;display:flex;flex-direction:column;min-height:0;border-radius:var(--r-xl);border:1px solid var(--glass-edge);background:var(--sheen),var(--glass-1);box-shadow:var(--shadow-panel);backdrop-filter:blur(var(--glass-blur)) saturate(160%);-webkit-backdrop-filter:blur(var(--glass-blur)) saturate(160%)}
   .side-top{display:flex;align-items:center;justify-content:space-between;padding:16px 14px 10px}
   .brand{display:flex;align-items:center;gap:10px;min-width:0}
   .logo{position:relative;width:36px;height:36px;flex:0 0 auto;display:grid;place-items:center;border-radius:11px;border:1px solid var(--logo-edge);background:var(--logo-sheen),var(--logo-glass);box-shadow:inset 0 1px 0 var(--logo-highlight),0 0 0 1px rgba(15,24,22,.10),0 6px 16px -8px rgba(8,24,20,.35);backdrop-filter:blur(12px) saturate(160%);-webkit-backdrop-filter:blur(12px) saturate(160%)}
   .logo-mark{width:100%;height:100%;display:block;border-radius:inherit}
   .logo-glyph{fill:none;stroke:var(--logo-ink);stroke-width:5.4;stroke-linecap:round;stroke-linejoin:round}
+  .logo-core{fill:none;stroke:#FFFFFF;stroke-width:1.5;stroke-linecap:round}
+  .logo-cap,.logo-mini{fill:var(--logo-ink)}
   .logo-seal{fill:var(--logo-ink)}
   html[data-theme="light"]{--logo-glass:rgba(255,255,255,.44);--logo-edge:rgba(255,255,255,.85);--logo-highlight:rgba(255,255,255,.94);--logo-sheen:linear-gradient(155deg,rgba(255,255,255,.72) 0%,rgba(255,255,255,.42) 48%,rgba(255,255,255,.30) 100%);--logo-ink:#0D100F}
   html[data-theme="dark"]{--logo-glass:rgba(255,255,255,.50);--logo-edge:rgba(255,255,255,.68);--logo-highlight:rgba(255,255,255,.72);--logo-sheen:linear-gradient(155deg,rgba(255,255,255,.62) 0%,rgba(255,255,255,.28) 48%,rgba(255,255,255,.18) 100%);--logo-ink:#0D100F}
@@ -153,7 +159,9 @@
   @keyframes logoSealIn{0%{opacity:0;transform:scale(.3)}65%{opacity:1;transform:scale(1.14)}100%{opacity:1;transform:scale(1)}}
   @keyframes logoLive{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.14);opacity:.82}}
   @keyframes logoBusy{0%,100%{transform:scale(.84);opacity:.55}50%{transform:scale(1.12);opacity:1}}
+  @keyframes logoFadeIn{from{opacity:0}to{opacity:1}}
   .logo.intro .logo-glyph path{stroke-dasharray:1 1;stroke-dashoffset:1;animation:logoDraw .8s cubic-bezier(.23,1,.32,1) .05s forwards}
+  .logo.intro .logo-core,.logo.intro .logo-cap,.logo.intro .logo-mini{animation:logoFadeIn .3s ease-out .42s both}
   .logo-seal{transform-box:fill-box;transform-origin:center;transition:fill var(--dur-2) var(--ease)}
   .logo.intro .logo-seal{animation:logoSealIn .4s cubic-bezier(.23,1,.32,1) .62s both}
   .logo.is-on .logo-seal{fill:var(--logo-live);animation:logoLive 2.8s ease-in-out 1.15s infinite}
@@ -161,8 +169,8 @@
   .brand-text{display:flex;flex-direction:column;min-width:0;line-height:1.15}
   .brand-name{font-size:16px;font-weight:700;letter-spacing:-.01em}
   .brand-sub{font-size:9.5px;font-weight:600;letter-spacing:.13em;color:var(--muted);margin-top:3px;white-space:nowrap}
-  .icon-btn{width:34px;height:34px;border:1px solid var(--glass-edge);background:var(--btn-bg);color:var(--muted);display:grid;place-items:center;cursor:pointer;border-radius:50%;box-shadow:var(--shadow-btn);transition:background var(--dur-1) var(--ease),color var(--dur-1) var(--ease),border-color var(--dur-1) var(--ease),box-shadow var(--dur-1) var(--ease),transform var(--dur-1) var(--ease)}
-  .icon-btn:hover{background:var(--btn-bg-hover);border-color:var(--glass-edge-strong);color:var(--text);box-shadow:var(--shadow-btn-hover);transform:translateY(-1px)}
+  .icon-btn{width:34px;height:34px;border:1px solid var(--glass-edge);background:var(--btn-sheen),var(--btn-bg);color:var(--muted);display:grid;place-items:center;cursor:pointer;border-radius:50%;box-shadow:var(--shadow-btn);backdrop-filter:blur(14px) saturate(165%);-webkit-backdrop-filter:blur(14px) saturate(165%);transition:background var(--dur-1) var(--ease),color var(--dur-1) var(--ease),border-color var(--dur-1) var(--ease),box-shadow var(--dur-1) var(--ease),transform var(--dur-1) var(--ease)}
+  .icon-btn:hover{background:var(--btn-sheen),var(--btn-bg-hover);border-color:var(--glass-edge-strong);color:var(--text);box-shadow:var(--shadow-btn-hover);transform:translateY(-1px)}
   .icon-btn:active{transform:scale(.95) translateY(0)}
   .icon-btn svg{width:15px;height:15px;display:block}
   .side-scroll{flex:1 1 auto;min-height:0;overflow:auto;padding:0 12px 10px;scrollbar-width:thin;scrollbar-color:var(--line-strong) transparent}
@@ -183,16 +191,16 @@
   .in-field-btn{position:absolute;right:4px;top:4px;width:28px;height:28px;border:none;background:transparent;color:var(--muted);display:grid;place-items:center;cursor:pointer;border-radius:8px;transition:background var(--dur-1),color var(--dur-1)}
   .in-field-btn:hover{color:var(--text);background:var(--btn-bg)}
   .in-field-btn svg{width:15px;height:15px;display:block}
-  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;padding:0 14px;border-radius:var(--r-md);border:1px solid var(--glass-edge);background:var(--btn-bg);color:var(--text);font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;box-shadow:var(--shadow-btn);transition:background var(--dur-1) var(--ease),box-shadow var(--dur-1) var(--ease),border-color var(--dur-1) var(--ease),color var(--dur-1) var(--ease),opacity var(--dur-1) var(--ease),transform var(--dur-1) var(--ease)}
-  .btn:hover{background:var(--btn-bg-hover);border-color:var(--glass-edge-strong);box-shadow:var(--shadow-btn-hover);transform:translateY(-1px)}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;padding:0 14px;border-radius:var(--r-md);border:1px solid var(--glass-edge);background:var(--btn-sheen),var(--btn-bg);color:var(--text);font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;box-shadow:var(--shadow-btn);backdrop-filter:blur(14px) saturate(165%);-webkit-backdrop-filter:blur(14px) saturate(165%);transition:background var(--dur-1) var(--ease),box-shadow var(--dur-1) var(--ease),border-color var(--dur-1) var(--ease),color var(--dur-1) var(--ease),opacity var(--dur-1) var(--ease),transform var(--dur-1) var(--ease)}
+  .btn:hover{background:var(--btn-sheen),var(--btn-bg-hover);border-color:var(--glass-edge-strong);box-shadow:var(--shadow-btn-hover);transform:translateY(-1px)}
   .btn:active{transform:translateY(0) scale(.98);box-shadow:var(--shadow-btn)}
   .btn:disabled{opacity:.5;cursor:default;transform:none;box-shadow:none}
   .btn.wide{width:100%}
   .btn.accent,.btn.primary{background:var(--accent-grad);border-color:var(--accent-line);color:var(--accent-ink);box-shadow:var(--shadow-accent);backdrop-filter:none;-webkit-backdrop-filter:none}
   .btn.accent:hover,.btn.primary:hover{background:var(--accent-grad);border-color:var(--accent-line);filter:brightness(1.04);box-shadow:var(--shadow-accent-hover);transform:translateY(-1px)}
   .btn.primary{width:100%;height:42px;margin-top:12px;font-size:14px;border-radius:var(--r-lg)}
-  .btn.primary.stop{background:var(--stop-bg);color:var(--bad);border-color:var(--glass-edge);box-shadow:var(--shadow-btn);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
-  .btn.primary.stop:hover{background:var(--stop-hover);border-color:var(--glass-edge-strong);filter:none;box-shadow:var(--shadow-btn-hover)}
+  .btn.primary.stop{background:var(--btn-sheen),var(--stop-bg);color:var(--bad);border-color:var(--glass-edge);box-shadow:var(--shadow-btn);backdrop-filter:blur(14px) saturate(165%);-webkit-backdrop-filter:blur(14px) saturate(165%)}
+  .btn.primary.stop:hover{background:var(--btn-sheen),var(--stop-hover);border-color:var(--glass-edge-strong);filter:none;box-shadow:var(--shadow-btn-hover)}
   .btn.quiet{border-color:transparent;background:transparent;color:var(--muted);height:32px;padding:0 8px;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
   .btn.quiet:hover{background:var(--btn-bg);border-color:transparent;color:var(--text);box-shadow:none;transform:none}
   .btn.small{height:32px;padding:0 12px;font-size:12.5px}
@@ -211,10 +219,17 @@
   .fact b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block;max-width:140px;vertical-align:bottom}
   .field-inline{display:flex;align-items:center;justify-content:space-between;gap:10px}
   .field-inline .field-label{margin:0}
-  .seg{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--pill-border);border-radius:999px;background:var(--pill-track);box-shadow:var(--track-shadow)}
+  .seg{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--pill-border);border-radius:999px;background:var(--pill-track);box-shadow:var(--track-shadow);backdrop-filter:blur(10px) saturate(150%);-webkit-backdrop-filter:blur(10px) saturate(150%)}
   .seg button{height:26px;padding:0 11px;border:none;border-radius:999px;background:transparent;color:var(--muted);font-size:12px;font-weight:600;cursor:pointer;transition:background var(--dur-1) var(--ease),color var(--dur-1) var(--ease),box-shadow var(--dur-1) var(--ease)}
   .seg button:hover{color:var(--text)}
   .seg button.on{background:var(--pill-active);color:var(--text);box-shadow:var(--pill-shadow)}
+  .glassctl{display:flex;align-items:center;gap:12px}
+  #glassRange{-webkit-appearance:none;appearance:none;flex:1 1 auto;min-width:0;height:10px;border-radius:999px;background:linear-gradient(90deg,var(--accent) 0%,var(--accent) calc(var(--glass-pct) * 1%),var(--line-strong) calc(var(--glass-pct) * 1%),var(--line-strong) 100%);border:1px solid var(--glass-edge);box-shadow:var(--track-shadow);outline:none;cursor:pointer;margin:0}
+  #glassRange::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#FFFFFF 0%,#F3F7F6 55%,#D5DFDD 100%);border:1px solid rgba(255,255,255,.95);box-shadow:0 2px 6px rgba(7,24,20,.34),inset 0 1px 0 #FFFFFF;cursor:pointer;margin-top:-7px}
+  #glassRange::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#FFFFFF 0%,#F3F7F6 55%,#D5DFDD 100%);border:1px solid rgba(255,255,255,.95);box-shadow:0 2px 6px rgba(7,24,20,.34),inset 0 1px 0 #FFFFFF;cursor:pointer}
+  #glassRange:focus-visible{box-shadow:var(--track-shadow),0 0 0 3px var(--accent-soft)}
+  .glassval{width:44px;flex:0 0 auto;text-align:right;font-family:var(--mono);font-size:12px;font-weight:600;color:var(--text)}
+  .glassends{display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:600;color:var(--muted);margin-top:5px;padding-right:56px}
   .ruleinfo{margin-top:8px;font-size:12px;font-weight:600;color:var(--muted);line-height:1.5}
   .text-btn{border:none;background:none;padding:2px 0;margin-top:6px;color:var(--accent);font-size:12.5px;font-weight:600;cursor:pointer;border-radius:6px}
   .text-btn:hover{text-decoration:underline}
@@ -254,11 +269,11 @@
 
   /* ---------- Main ---------- */
   .main{display:flex;flex-direction:column;min-width:0;min-height:0;background:transparent}
-  .top{position:relative;display:flex;align-items:center;gap:14px;padding:10px 12px;margin-bottom:12px;flex-wrap:wrap;border:1px solid var(--glass-edge);border-radius:var(--r-lg);background:var(--sheen-soft),var(--top-glass);box-shadow:var(--shadow-soft);backdrop-filter:blur(20px) saturate(150%);-webkit-backdrop-filter:blur(20px) saturate(150%)}
+  .top{position:relative;display:flex;align-items:center;gap:14px;padding:10px 12px;margin-bottom:12px;flex-wrap:wrap;border:1px solid var(--glass-edge);border-radius:var(--r-lg);background:var(--sheen-soft),var(--top-glass);box-shadow:var(--shadow-soft);backdrop-filter:blur(calc(var(--glass-blur) * .74)) saturate(150%);-webkit-backdrop-filter:blur(calc(var(--glass-blur) * .74)) saturate(150%)}
   .titleblock{display:flex;align-items:baseline;gap:8px}
   .top h2{margin:0;font-size:22px;font-weight:700;letter-spacing:-.02em}
   .count{font-size:12.5px;font-weight:600;color:var(--muted)}
-  .tabs{display:flex;gap:2px;margin-left:4px;padding:3px;border:1px solid var(--pill-border);border-radius:999px;background:var(--pill-track);box-shadow:var(--track-shadow)}
+  .tabs{display:flex;gap:2px;margin-left:4px;padding:3px;border:1px solid var(--pill-border);border-radius:999px;background:var(--pill-track);box-shadow:var(--track-shadow);backdrop-filter:blur(10px) saturate(150%);-webkit-backdrop-filter:blur(10px) saturate(150%)}
   .tab{position:relative;height:28px;padding:0 13px;border:none;background:transparent;color:var(--muted);font-size:12.5px;font-weight:600;cursor:pointer;border-radius:999px;transition:background var(--dur-1) var(--ease),color var(--dur-1) var(--ease),box-shadow var(--dur-1) var(--ease)}
   .tab:hover{color:var(--text)}
   .tab.active{color:var(--text);background:var(--pill-active);box-shadow:var(--pill-shadow)}
@@ -268,13 +283,13 @@
   .search{width:176px;height:34px;border-radius:999px;border:1px solid var(--input-line);background:var(--input);color:var(--text);padding:0 10px 0 30px;font-size:12.5px;outline:none;box-shadow:var(--input-inset)}
   .search::placeholder{color:var(--input-ph)}
   .search:focus{border-color:var(--accent);box-shadow:var(--input-inset),0 0 0 3px var(--accent-soft)}
-  .sortsel{width:auto;height:34px;border-radius:var(--r-md);border:1px solid var(--glass-edge);background-color:var(--btn-bg);box-shadow:var(--shadow-btn);font-size:12.5px;padding:0 27px 0 11px;cursor:pointer;color:var(--text);
+  .sortsel{width:auto;height:34px;border-radius:var(--r-md);border:1px solid var(--glass-edge);background-color:var(--btn-bg);box-shadow:var(--shadow-btn);backdrop-filter:blur(14px) saturate(165%);-webkit-backdrop-filter:blur(14px) saturate(165%);font-size:12.5px;padding:0 27px 0 11px;cursor:pointer;color:var(--text);
     appearance:none;-webkit-appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 15px) 14px,calc(100% - 11px) 14px;background-size:4px 4px,4px 4px;background-repeat:no-repeat}
   .progress{display:none;height:3px;flex:0 0 100%;margin:8px -4px -6px;background:rgba(128,128,128,.12);position:relative;overflow:hidden;border-radius:999px}
   .progress.on{display:block}
   .progress i{display:block;height:100%;width:0;background:var(--accent);transition:width var(--dur-2) var(--ease)}
 
-  .trafficstrip{display:none;align-items:center;gap:14px;padding:9px 16px;margin-bottom:12px;border:1px solid var(--glass-edge);border-radius:var(--r-lg);background:var(--sheen-soft),var(--glass-2);box-shadow:var(--shadow-soft);backdrop-filter:blur(20px) saturate(150%);-webkit-backdrop-filter:blur(20px) saturate(150%);font-size:12px;color:var(--muted)}
+  .trafficstrip{display:none;align-items:center;gap:14px;padding:9px 16px;margin-bottom:12px;border:1px solid var(--glass-edge);border-radius:var(--r-lg);background:var(--sheen-soft),var(--glass-2);box-shadow:var(--shadow-soft);backdrop-filter:blur(calc(var(--glass-blur) * .74)) saturate(150%);-webkit-backdrop-filter:blur(calc(var(--glass-blur) * .74)) saturate(150%);font-size:12px;color:var(--muted)}
   .trafficstrip.on{display:flex}
   .trafficstrip .tlabel{font-weight:600;color:var(--muted)}
   .trate{display:flex;align-items:baseline;gap:4px;white-space:nowrap}
@@ -287,7 +302,7 @@
   .tapi{margin-left:auto;font-family:var(--mono);font-size:12px;color:var(--dim);white-space:nowrap}
   .btn.tiny{height:27px;padding:0 11px;font-size:12px;flex:0 0 auto}
 
-  .ledger{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;border:1px solid var(--glass-edge);border-radius:var(--r-xl);background:var(--sheen-soft),var(--glass-2);box-shadow:var(--shadow-panel);backdrop-filter:blur(26px) saturate(160%);-webkit-backdrop-filter:blur(26px) saturate(160%);overflow:hidden}
+  .ledger{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;border:1px solid var(--glass-edge);border-radius:var(--r-xl);background:var(--sheen-soft),var(--glass-2);box-shadow:var(--shadow-panel);backdrop-filter:blur(calc(var(--glass-blur) * .92)) saturate(160%);-webkit-backdrop-filter:blur(calc(var(--glass-blur) * .92)) saturate(160%);overflow:hidden}
   .list-head,.node{display:grid;grid-template-columns:84px minmax(150px,1.4fr) minmax(150px,1.15fr) 78px 32px;align-items:center;column-gap:12px}
   .list-head{padding:13px 18px 10px;font-size:11.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--line);flex:0 0 auto}
   .list-head .col-latency{text-align:right}
@@ -316,7 +331,7 @@
   .latency.mid{color:var(--warn);background:var(--warn-bg)}
   .latency.bad{color:var(--bad);background:var(--bad-bg)}
   .node-test{width:32px;height:32px;border:1px solid transparent;background:transparent;color:var(--muted);display:grid;place-items:center;cursor:pointer;border-radius:9px;padding:0;transition:background var(--dur-1) var(--ease),color var(--dur-1) var(--ease),border-color var(--dur-1) var(--ease)}
-  .node-test:hover{color:var(--accent);background:var(--btn-bg);border-color:var(--glass-edge)}
+  .node-test:hover{color:var(--accent);background:var(--btn-sheen),var(--btn-bg);border-color:var(--glass-edge)}
   .node-test svg{width:14px;height:14px;display:block}
   .node-test:disabled{opacity:.4;cursor:default}
   .empty{padding:44px 20px;text-align:center;color:var(--muted);font-size:13px;line-height:1.7;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:300px}
@@ -343,7 +358,7 @@
   /* ---------- Modals ---------- */
   .mask{position:fixed;inset:0;z-index:20;background:var(--overlay);backdrop-filter:blur(7px) saturate(115%);-webkit-backdrop-filter:blur(7px) saturate(115%);display:grid;place-items:center;padding:20px}
   .mask[hidden]{display:none}
-  .modal{width:min(560px,100%);max-height:88vh;display:flex;flex-direction:column;border-radius:var(--r-xl);border:1px solid var(--glass-edge);background:var(--sheen),var(--glass-4);box-shadow:var(--modal-shadow);backdrop-filter:blur(40px) saturate(160%);-webkit-backdrop-filter:blur(40px) saturate(160%);overflow:hidden}
+  .modal{width:min(560px,100%);max-height:88vh;display:flex;flex-direction:column;border-radius:var(--r-xl);border:1px solid var(--glass-edge);background:var(--sheen),var(--glass-4);box-shadow:var(--modal-shadow);backdrop-filter:blur(calc(var(--glass-blur) + 8px)) saturate(160%);-webkit-backdrop-filter:blur(calc(var(--glass-blur) + 8px)) saturate(160%);overflow:hidden}
   .modal.wide{width:min(660px,100%)}
   .modal-head{display:flex;align-items:center;justify-content:space-between;padding:16px 20px 12px;border-bottom:1px solid var(--line);flex:0 0 auto}
   .modal-head h3{margin:0;font-size:15.5px;font-weight:700;letter-spacing:-.01em}
@@ -400,7 +415,7 @@
     *,*:before,*:after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important;scroll-behavior:auto !important}
     .btn:active,.icon-btn:active{transform:none}
     .logo-glyph path{stroke-dashoffset:0 !important;opacity:1 !important;animation:none !important}
-    .logo-seal{opacity:1 !important;transform:none !important;animation:none !important}
+    .logo-core,.logo-cap,.logo-mini,.logo-seal{opacity:1 !important;transform:none !important;animation:none !important}
     .dot.busy{animation:none !important}
   }
   #lockOverlay{position:fixed;inset:0;z-index:9999;background:
@@ -446,9 +461,16 @@
       <div class="brand">
         <span class="logo intro" aria-hidden="true">
           <svg class="logo-mark" viewBox="0 0 40 40">
-            <defs><mask id="logoGap"><rect width="40" height="40" fill="#fff"/><circle cx="29.4" cy="8.4" r="6.0" fill="#000"/></mask></defs>
-            <g class="logo-glyph" mask="url(#logoGap)"><path pathLength="1" d="M8.7 21.2L29.4 8.4L14.0 27.8L23.296 22.288L18.5 33.2"/></g>
-            <circle class="logo-seal" cx="29.4" cy="8.4" r="4.2"/>
+            <defs><mask id="logoGap" maskUnits="userSpaceOnUse" x="0" y="0" width="40" height="40"><rect width="40" height="40" fill="#fff"/><polygon points="25.387,10.764 29.937,7.95 28.149,5.058 23.598,7.872" fill="#000"/></mask></defs>
+            <g class="logo-glyph" mask="url(#logoGap)">
+              <path pathLength="1" d="M9.65 21.2 L30.35 8.4"/>
+              <path pathLength="1" d="M25.874 14.039 L14.95 27.8 L24.246 22.288 L19.45 33.2"/>
+            </g>
+            <line class="logo-core" x1="9.65" y1="21.2" x2="30.35" y2="8.4"/>
+            <circle class="logo-cap" cx="24.795" cy="9.807" r="0.975"/>
+            <circle class="logo-cap" cx="29.345" cy="6.993" r="0.975"/>
+            <circle class="logo-mini" cx="27.07" cy="8.4" r="0.95"/>
+            <circle class="logo-seal" cx="13.35" cy="8.4" r="4.2"/>
           </svg>
         </span>
         <span class="brand-text"><span class="brand-name">Mist</span><span class="brand-sub">EGRESS WORKBENCH</span></span>
@@ -688,10 +710,12 @@
           <button type="button" data-v="light">Light</button><button type="button" data-v="dark">Dark</button><button type="button" data-v="system">System</button>
         </div>
         <span class="lbl" style="margin-top:12px">Glass intensity</span>
-        <div class="seg" id="glassSeg">
-          <button type="button" data-v="clear">Clear</button><button type="button" data-v="standard">Standard</button><button type="button" data-v="solid">Solid</button>
+        <div class="glassctl">
+          <input type="range" id="glassRange" min="0" max="100" step="1" value="55" aria-label="Glass intensity">
+          <span id="glassVal" class="glassval">55</span>
         </div>
-        <p class="hint">Clear shows more of the desktop; Solid keeps text and buttons crisper.</p>
+        <div class="glassends"><span>Clear</span><span>Solid</span></div>
+        <p class="hint">Linear 0–100: window and panels follow together; text and controls stay crisp.</p>
         <span class="lbl" style="margin-top:12px">Language</span>
         <div class="seg" id="langSeg">
           <button type="button" data-v="zh">中文</button><button type="button" data-v="en">English</button>
@@ -980,6 +1004,7 @@ const I18N = {
   "WebDAV file URL":"WebDAV 文件地址","User":"用户名","Password":"密码","Backup now":"立即备份","Restore":"恢复",
   "Backup uploads a JSON file with your config and profile. Restore keeps this machine's ports and turns off system proxy, TUN and Clash API.":"备份会上传包含配置与订阅内容的 JSON；恢复会保留本机端口，并关闭系统代理、TUN 和 Clash API。",
   "Theme":"主题","Light":"亮色","Dark":"暗色","System":"跟随系统","Glass intensity":"玻璃质感","Clear":"清澈","Standard":"标准","Solid":"沉稳","Language":"语言",
+  "Linear 0–100: window and panels follow together; text and controls stay crisp.":"线性 0–100：窗口与面板联动变化，文字与控件保持清晰。",
   "Clear shows more of the desktop; Solid keeps text and buttons crisper.":"清澈透出更多桌面；沉稳让文字和按钮更清晰。",
   "No nodes yet":"还没有节点","Paste a subscription URL on the left, then press":"在左侧粘贴订阅地址，然后点击",
   "Window title bar":"窗口标题栏","Window controls":"窗口控制","Minimize":"最小化","Maximize":"最大化","Close to tray":"隐藏到托盘",
@@ -1148,7 +1173,7 @@ let busy = false, pending = '';
 let settingsOpen = false, groupsOpen = false, logsOpen = false, logsTimer = null, settingsTab = 'core';
 let connOpen = false, connTimer = null, importOpen = false;
 let profileNewOpen = false, nodeEditOpen = false, newProfileKind = 'remote', nodeEditOriginal = '';
-let themeChoice = 'light', glassChoice = 'standard', langChoice = 'zh', subPinned = false, subDirty = false;
+let themeChoice = 'light', glassLevel = 55, langChoice = 'zh', subPinned = false, subDirty = false;
 let auditOpen = false, auditBusy = false, auditLast = null;
 let nodesSig = '', toastTimer = null, modalReturnFocus = null, hashHandled = false;
 
@@ -1349,15 +1374,35 @@ async function refreshWallpaper() {
     applyTheme();
   } catch (e) {}
 }
+const DEFAULT_GLASS_LEVEL = 55;
+function savedGlassLevel() {
+  return state && typeof state.glass_level === 'number' ? state.glass_level : DEFAULT_GLASS_LEVEL;
+}
+function syncGlassCss(level) {
+  level = Math.max(0, Math.min(100, parseInt(level, 10)));
+  if (isNaN(level)) level = DEFAULT_GLASS_LEVEL;
+  const rs = document.documentElement.style;
+  rs.setProperty('--glass-t', (level / 100).toFixed(2));
+  rs.setProperty('--glass-pct', String(level));
+  return level;
+}
+let glassPreviewTimer = 0;
+function scheduleGlassPreview() {
+  if (glassPreviewTimer) return;
+  glassPreviewTimer = setTimeout(() => {
+    glassPreviewTimer = 0;
+    if (state) sendWindowLook(resolveTheme(state.theme || 'light'), glassLevel);
+  }, 40);
+}
 let lastWindowLook = '';
-function sendWindowLook(theme, glass) {
+function sendWindowLook(theme, level) {
+  level = syncGlassCss(level);
   if (!TOKEN || location.search.indexOf('window=webview') < 0) return;
-  glass = glass || 'standard';
-  const key = theme + '|' + glass;
+  const key = theme + '|' + level;
   if (key === lastWindowLook) return;
   lastWindowLook = key;
   try {
-    fetch('/api/window/action', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Mist-Token': TOKEN }, body: JSON.stringify({ action: 'theme', theme, glass }) }).catch(() => { lastWindowLook = ''; });
+    fetch('/api/window/action', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Mist-Token': TOKEN }, body: JSON.stringify({ action: 'theme', theme, glass_level: level }) }).catch(() => { lastWindowLook = ''; });
   } catch (e) { lastWindowLook = ''; }
 }
 function applyTheme() {
@@ -1365,7 +1410,7 @@ function applyTheme() {
   document.documentElement.dataset.theme = eff;
   applyWallpaperTheme(eff);
   try { localStorage.setItem('mist-theme', eff); } catch (e) {}
-  sendWindowLook(eff, (state && state.glass) || 'standard');
+  sendWindowLook(eff, savedGlassLevel());
 }
 function maskURL(u) {
   if (!u) return '';
@@ -1438,7 +1483,7 @@ function renderNodes(force) {
       el.innerHTML = `<div class="empty"><div class="empty-sub">No nodes match this filter or search.</div></div>`;
     } else {
       el.innerHTML = `<div class="empty">
-        <svg class="empty-mark" viewBox="0 0 40 40" aria-hidden="true"><defs><mask id="emptyLogoGap"><rect width="40" height="40" fill="#fff"/><circle cx="29.4" cy="8.4" r="6" fill="#000"/></mask></defs><g mask="url(#emptyLogoGap)" fill="none" stroke="currentColor" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8.7 21.2L29.4 8.4L14.0 27.8L23.296 22.288L18.5 33.2"/></g><circle cx="29.4" cy="8.4" r="4.2" fill="currentColor"/></svg>
+        <svg class="empty-mark" viewBox="0 0 40 40" aria-hidden="true"><defs><mask id="emptyLogoGap" maskUnits="userSpaceOnUse" x="0" y="0" width="40" height="40"><rect width="40" height="40" fill="#fff"/><polygon points="25.387,10.764 29.937,7.95 28.149,5.058 23.598,7.872" fill="#000"/></mask></defs><g mask="url(#emptyLogoGap)" fill="none" stroke="currentColor" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9.65 21.2 L30.35 8.4"/><path d="M25.874 14.039 L14.95 27.8 L24.246 22.288 L19.45 33.2"/></g><circle cx="24.795" cy="9.807" r="0.975" fill="currentColor"/><circle cx="29.345" cy="6.993" r="0.975" fill="currentColor"/><circle cx="27.07" cy="8.4" r="0.95" fill="currentColor"/><circle cx="13.35" cy="8.4" r="4.2" fill="currentColor"/></svg>
         <div class="empty-title">No nodes yet</div>
         <div class="empty-sub">Paste a subscription URL on the left, then press <b>Update subscription</b>.</div>
         <div class="empty-keys"><span><kbd>/</kbd><kbd>Ctrl K</kbd> Search nodes</span><span><kbd>Import</kbd> Share links or Clash YAML</span></div>
@@ -1619,8 +1664,10 @@ function fillSettings() {
   $('setTunExclude').value = (state.tun_route_exclude || []).join('\n');
   themeChoice = state.theme || 'light';
   document.querySelectorAll('#themeSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === themeChoice));
-  glassChoice = state.glass || 'standard';
-  document.querySelectorAll('#glassSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === glassChoice));
+  glassLevel = (typeof state.glass_level === 'number') ? state.glass_level : DEFAULT_GLASS_LEVEL;
+  $('glassRange').value = glassLevel;
+  $('glassVal').textContent = glassLevel;
+  syncGlassCss(glassLevel);
   langChoice = state.language || 'zh';
   document.querySelectorAll('#langSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === langChoice));
   renderGeoStatus();
@@ -1660,7 +1707,7 @@ function collectSettings() {
     test_timeout: parseInt($('setTimeout').value, 10),
     test_concurrency: parseInt($('setConcurrency').value, 10),
     theme: themeChoice,
-    glass: glassChoice,
+    glass_level: glassLevel,
     tun: $('setTun').checked,
     clash_api: $('setClash').checked,
     clash_api_port: parseInt($('setClashPort').value, 10),
@@ -1693,7 +1740,7 @@ function collectSettings() {
 function stateSettings() {
   return {
     mixed_port: state.mixed_port, test_url: state.test_url, test_timeout: state.test_timeout,
-    test_concurrency: state.test_concurrency, theme: state.theme, glass: state.glass || 'standard', tun: state.tun,
+    test_concurrency: state.test_concurrency, theme: state.theme, glass_level: savedGlassLevel(), tun: state.tun,
     clash_api: state.clash_api, clash_api_port: state.clash_api_port,
     auto_update_min: state.auto_update_min, extra_rules: state.extra_rules || '',
     script: state.script || '',
@@ -1735,7 +1782,7 @@ function openSettings() {
 }
 function closeSettings() {
   settingsOpen = false; closeMask($('settingsMask'));
-  if (state) sendWindowLook(resolveTheme(state.theme || 'light'), state.glass || 'standard');
+  if (state) sendWindowLook(resolveTheme(state.theme || 'light'), savedGlassLevel());
 }
 async function saveSettings(silent) {
   const body = collectSettings();
@@ -1765,10 +1812,12 @@ document.querySelectorAll('#themeSeg button').forEach(b => b.addEventListener('c
 document.querySelectorAll('#langSeg button').forEach(b => b.addEventListener('click', () => {
   langChoice = b.dataset.v; document.querySelectorAll('#langSeg button').forEach(x => x.classList.toggle('on', x === b));
 }));
-document.querySelectorAll('#glassSeg button').forEach(b => b.addEventListener('click', () => {
-  glassChoice = b.dataset.v; document.querySelectorAll('#glassSeg button').forEach(x => x.classList.toggle('on', x === b));
-  if (state) sendWindowLook(resolveTheme(state.theme || 'light'), glassChoice);
-}));
+$('glassRange').addEventListener('input', () => {
+  glassLevel = Math.max(0, Math.min(100, parseInt($('glassRange').value, 10) || 0));
+  $('glassVal').textContent = glassLevel;
+  syncGlassCss(glassLevel);
+  if (state) scheduleGlassPreview();
+});
 $('saveSettings').addEventListener('click', () => saveSettings(false));
 $('btnCopySecret').addEventListener('click', async () => {
   if (!state.clash_api_secret) { toast('Enable Clash API first', true); return; }

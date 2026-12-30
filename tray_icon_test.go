@@ -7,17 +7,17 @@ import (
 	"testing"
 )
 
-func TestTraySmallVariantGeometry(t *testing.T) {
+func TestTrayGlyphSpecs(t *testing.T) {
 	small := trayGlyphSpecForSize(16)
 	normal := trayGlyphSpecForSize(32)
-	if small.gapR != traySmallKnockoutR || small.half != traySmallGlyphWidth/2 || small.dotR != traySmallDotRadius {
+	if !small.small || small.stroke != traySmallBoldW || small.core != traySmallCoreW || small.bigDotR != traySmallBigDotRad {
 		t.Fatalf("unexpected small tray spec: %+v", small)
 	}
-	if normal.gapR != trayKnockoutR || normal.half != trayGlyphWidth/2 || normal.dotR != trayDotRadius {
+	if normal.small || normal.stroke != trayGlyphW || normal.core != trayCoreW || normal.bigDotR != trayBigDotR {
 		t.Fatalf("unexpected normal tray spec: %+v", normal)
 	}
-	if small.gapR-small.dotR <= normal.gapR-normal.dotR {
-		t.Fatalf("small icon ring %.2f should be wider than master ring %.2f", small.gapR-small.dotR, normal.gapR-normal.dotR)
+	if small.stroke <= normal.stroke || small.bigDotR <= normal.bigDotR {
+		t.Fatalf("small icon should use bolder strokes/dot: small=%+v normal=%+v", small, normal)
 	}
 }
 
@@ -51,7 +51,7 @@ func TestTrayICORendersLightTiles(t *testing.T) {
 		if _, _, _, a := img.At(0, 0).RGBA(); a != 0 {
 			t.Fatalf("entry %d: corner alpha = %d, want 0", i, a)
 		}
-		r, g, b, a := img.At(want/4, want/4).RGBA()
+		r, g, b, a := img.At(want/8, want/8).RGBA()
 		if a>>8 < 200 {
 			t.Fatalf("entry %d: tile alpha = %d", i, a>>8)
 		}

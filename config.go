@@ -19,7 +19,7 @@ const (
 	defaultTestTimeout     = 5
 	defaultTestConcurrency = 8
 	defaultTheme           = "light"
-	defaultGlass           = "standard"
+	defaultGlassLevel      = 55 // 0..100, linear glass intensity (higher = more opaque/crisp)
 	defaultClashAPIPort    = 19097
 )
 
@@ -34,7 +34,7 @@ type StoredConfig struct {
 	TestTimeout     int    `json:"test_timeout"`
 	TestConcurrency int    `json:"test_concurrency"`
 	Theme           string `json:"theme"`
-	Glass           string `json:"glass"`
+	GlassLevel      *int   `json:"glass_level,omitempty"`
 	SystemProxy     bool   `json:"system_proxy"`
 
 	// Everything below is opt-in and off by default so the client stays quiet
@@ -265,7 +265,7 @@ func defaultConfig() StoredConfig {
 		TestTimeout:        defaultTestTimeout,
 		TestConcurrency:    defaultTestConcurrency,
 		Theme:              defaultTheme,
-		Glass:              defaultGlass,
+		GlassLevel:         intPtr(defaultGlassLevel),
 		Mode:               "global",
 		ClashAPIPort:       clashPort,
 		StealthFingerprint: stealthFingerprint,
@@ -281,8 +281,23 @@ func defaultConfig() StoredConfig {
 
 func ptrStringSlice(s []string) *[]string { return &s }
 
-func validGlass(s string) bool {
-	return s == "clear" || s == "standard" || s == "solid"
+func intPtr(v int) *int { return &v }
+
+func clampGlassLevel(v int) int {
+	if v < 0 {
+		return 0
+	}
+	if v > 100 {
+		return 100
+	}
+	return v
+}
+
+func glassLevelValue(cfg StoredConfig) int {
+	if cfg.GlassLevel == nil {
+		return defaultGlassLevel
+	}
+	return clampGlassLevel(*cfg.GlassLevel)
 }
 
 func validStealthFingerprint(fp string) bool {
@@ -339,8 +354,10 @@ func normalizeConfig(cfg *StoredConfig) {
 	if cfg.Theme != "light" && cfg.Theme != "dark" && cfg.Theme != "system" {
 		cfg.Theme = defaultTheme
 	}
-	if !validGlass(cfg.Glass) {
-		cfg.Glass = defaultGlass
+	if cfg.GlassLevel == nil {
+		cfg.GlassLevel = intPtr(defaultGlassLevel)
+	} else {
+		cfg.GlassLevel = intPtr(clampGlassLevel(*cfg.GlassLevel))
 	}
 	if cfg.Mode != "rule" && cfg.Mode != "direct" {
 		cfg.Mode = "global"

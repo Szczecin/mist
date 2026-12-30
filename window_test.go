@@ -1,45 +1,55 @@
 package main
 
 import (
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 )
 
-func TestMistWindowOpacityByThemeAndGlass(t *testing.T) {
+func TestMistWindowOpacityByThemeAndGlassLevel(t *testing.T) {
 	cases := []struct {
-		theme, glass string
-		want         byte
+		theme string
+		level int
+		want  byte
 	}{
-		{"light", "clear", mistWindowOpacityLightClear},
-		{"light", "standard", mistWindowOpacityLightStandard},
-		{"light", "solid", mistWindowOpacityLightSolid},
-		{"dark", "clear", mistWindowOpacityDarkClear},
-		{"dark", "standard", mistWindowOpacityDarkStandard},
-		{"dark", "solid", mistWindowOpacityDarkSolid},
-		{"light", "", mistWindowOpacityLightStandard}, // fallback = standard
+		{"light", 0, mistWindowOpacityLightMin},
+		{"light", 100, mistWindowOpacityLightMax},
+		{"dark", 0, mistWindowOpacityDarkMin},
+		{"dark", 100, mistWindowOpacityDarkMax},
+		{"light", defaultGlassLevel, byte(math.Round(float64(mistWindowOpacityLightMin) + float64(mistWindowOpacityLightMax-mistWindowOpacityLightMin)*float64(defaultGlassLevel)/100))},
+		{"dark", defaultGlassLevel, byte(math.Round(float64(mistWindowOpacityDarkMin) + float64(mistWindowOpacityDarkMax-mistWindowOpacityDarkMin)*float64(defaultGlassLevel)/100))},
 	}
 	for _, c := range cases {
-		if got := mistWindowOpacity(c.theme, c.glass); got != c.want {
-			t.Fatalf("opacity(%q,%q) = %d, want %d", c.theme, c.glass, got, c.want)
+		if got := mistWindowOpacity(c.theme, c.level); got != c.want {
+			t.Fatalf("opacity(%q,%d) = %d, want %d", c.theme, c.level, got, c.want)
 		}
 	}
-	for _, g := range []string{"clear", "standard", "solid"} {
-		if mistWindowOpacity("light", g) >= mistWindowOpacity("dark", g) {
-			t.Fatalf("glass %q: light should be more transparent than dark", g)
+	// Linear: equal slider steps should produce (almost) equal opacity steps.
+	lightMid := int(mistWindowOpacity("light", 50))
+	if d1, d2 := lightMid-int(mistWindowOpacity("light", 0)), int(mistWindowOpacity("light", 100))-lightMid; d1-d2 > 1 || d2-d1 > 1 {
+		t.Fatalf("light opacity should be linear: step1=%d step2=%d", d1, d2)
+	}
+	for _, level := range []int{0, 25, 55, 100} {
+		if mistWindowOpacity("light", level) >= mistWindowOpacity("dark", level) {
+			t.Fatalf("level %d: light should be more transparent than dark", level)
 		}
 	}
-	if mistWindowOpacity("light", "clear") >= mistWindowOpacity("light", "standard") ||
-		mistWindowOpacity("light", "standard") >= mistWindowOpacity("light", "solid") {
-		t.Fatal("clear < standard < solid should hold")
+	prev := mistWindowOpacity("light", 0)
+	for level := 1; level <= 100; level++ {
+		cur := mistWindowOpacity("light", level)
+		if cur < prev {
+			t.Fatalf("opacity should not decrease with level %d (%d < %d)", level, cur, prev)
+		}
+		prev = cur
 	}
-	if mistWindowApplyAppearance("sepia", "standard") {
+	if mistWindowApplyAppearance("sepia", 50) {
 		t.Fatal("invalid theme must be rejected")
 	}
-	if mistWindowApplyAppearance("dark", "bubble") {
-		t.Fatal("invalid glass strength must be rejected")
+	if mistWindowApplyAppearance("dark", -1) || mistWindowApplyAppearance("dark", 101) {
+		t.Fatal("out-of-range glass level must be rejected")
 	}
-	if mistWindowApplyAppearance("dark", "standard") {
+	if mistWindowApplyAppearance("dark", 50) {
 		t.Fatal("appearance action must report unavailable without an open window")
 	}
 }

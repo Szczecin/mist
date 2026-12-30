@@ -9,8 +9,8 @@ import (
 )
 
 // makeTrayICO renders a small 16/32 px ICO (PNG-compressed entries) at runtime:
-// a white frosted-glass tile carrying a bold hand-drawn zigzag stroke and an
-// ink dot at the top-right whose knockout gap cuts the stroke.
+// a white frosted-glass tile carrying the Mist mark (big dot + hollow arm
+// curling into the zigzag with a rounded break and small dot on 32 px).
 func makeTrayICO() []byte {
 	png16 := renderTrayPNG(16)
 	png32 := renderTrayPNG(32)
@@ -51,50 +51,52 @@ func blendRGB(c, over [3]float64, alpha float64) [3]float64 {
 	return [3]float64{c[0] + (over[0]-c[0])*alpha, c[1] + (over[1]-c[1])*alpha, c[2] + (over[2]-c[2])*alpha}
 }
 
-// Logo geometry in the 40x40 viewBox shared with the SVG logo.
+// Logo geometry in the 40x40 viewBox shared with the SVG logo (v12).
 var (
 	trayTileTop    = rgb255(0xFFFFFF)
 	trayTileMid    = rgb255(0xF7F8F7)
 	trayTileBottom = rgb255(0xE7EBEA)
 	trayInk        = rgb255(0x0D100F)
+	trayPaper      = [3]float64{1, 1, 1}
+
+	trayArmStart = [2]float64{9.65, 21.2}
+	trayArmEnd   = [2]float64{30.35, 8.4}
+	trayTail     = [][2]float64{{25.874, 14.039}, {14.95, 27.8}, {24.246, 22.288}, {19.45, 33.2}}
+	trayRailCut  = [][2]float64{{25.387, 10.764}, {29.937, 7.95}, {28.149, 5.058}, {23.598, 7.872}}
+	trayCaps     = [][2]float64{{24.795, 9.807}, {29.345, 6.993}}
 )
 
 const (
-	trayDotX       = 29.4
-	trayDotY       = 8.4
-	trayDotRadius  = 4.2
-	trayKnockoutR  = 6.0
-	trayGlyphWidth = 5.4
+	trayBigDotX   = 13.35
+	trayBigDotY   = 8.4
+	trayBigDotR   = 4.2
+	traySmallDotX = 27.07
+	traySmallDotY = 8.4
+	traySmallDotR = 0.95
+	trayCapR      = 0.975
+	trayGlyphW    = 5.4
+	trayCoreW     = 1.5
 
-	// Small-size variant (16px tray entry): wider knockout ring, slightly
-	// heavier stroke and a hair larger dot so the dot stays separated from the
-	// strokes once a 40-unit viewBox is rasterised to 16 pixels.
-	traySmallDotRadius  = 4.4
-	traySmallKnockoutR  = 7.0
-	traySmallGlyphWidth = 6.0
+	// Simplified 16 px variant: no break/small-dot detail, slightly bolder
+	// strokes and bigger dot so the hook silhouette survives at 16 pixels.
+	traySmallBoldW     = 6.0
+	traySmallCoreW     = 1.8
+	traySmallBigDotRad = 4.4
 )
 
-// trayGlyphSpec holds the per-size rasterisation parameters of the logo mark.
+// trayGlyphSpec holds per-size rasterisation parameters.
 type trayGlyphSpec struct {
-	pts  [][2]float64
-	half float64
-	dotR float64
-	gapR float64
-	dotX float64
-	dotY float64
+	small   bool
+	stroke  float64 // full stroke width
+	core    float64 // white core width
+	bigDotR float64
 }
 
 func trayGlyphSpecForSize(size int) trayGlyphSpec {
 	if size <= 24 {
-		return trayGlyphSpec{
-			pts: trayStrokeCenterline(), half: traySmallGlyphWidth / 2,
-			dotR: traySmallDotRadius, gapR: traySmallKnockoutR, dotX: trayDotX, dotY: trayDotY,
-		}
+		return trayGlyphSpec{small: true, stroke: traySmallBoldW, core: traySmallCoreW, bigDotR: traySmallBigDotRad}
 	}
-	return trayGlyphSpec{
-		pts: trayStrokeCenterline(), half: trayGlyphWidth / 2,
-		dotR: trayDotRadius, gapR: trayKnockoutR, dotX: trayDotX, dotY: trayDotY,
-	}
+	return trayGlyphSpec{small: false, stroke: trayGlyphW, core: trayCoreW, bigDotR: trayBigDotR}
 }
 
 func trayTileColor(vx, vy float64) [3]float64 {
@@ -106,25 +108,6 @@ func trayTileColor(vx, vy float64) [3]float64 {
 	return lerpRGB(trayTileMid, trayTileBottom, (diag-0.5)/0.5)
 }
 
-// trayStrokeCenterline returns the logo centerline: a straight five-point
-// polyline (Scheme A) whose lower-right fold P3 sits on the D->P4 ray, so the
-// shortened final stroke points at the dot centre D.
-func trayStrokeCenterline() [][2]float64 {
-	pts := [][2]float64{{8.7, 21.2}, {29.4, 8.4}, {14.0, 27.8}, {23.296, 22.288}, {18.5, 33.2}}
-	const perSeg = 24
-	var out [][2]float64
-	for i := 0; i < len(pts)-1; i++ {
-		for k := 0; k < perSeg; k++ {
-			u := float64(k) / perSeg
-			x := pts[i][0] + (pts[i+1][0]-pts[i][0])*u
-			y := pts[i][1] + (pts[i+1][1]-pts[i][1])*u
-			out = append(out, [2]float64{x, y})
-		}
-	}
-	out = append(out, pts[len(pts)-1])
-	return out
-}
-
 // roundBoxSDF returns the signed distance from (px,py) to a rounded box centred
 // at (cx,cy) with half extents (hx,hy) and corner radius r. Negative is inside.
 func roundBoxSDF(px, py, cx, cy, hx, hy, r float64) float64 {
@@ -133,13 +116,45 @@ func roundBoxSDF(px, py, cx, cy, hx, hy, r float64) float64 {
 	return math.Hypot(math.Max(qx, 0), math.Max(qy, 0)) + math.Min(math.Max(qx, qy), 0) - r
 }
 
+func distToSegment(px, py float64, a, b [2]float64) float64 {
+	dx, dy := b[0]-a[0], b[1]-a[1]
+	l2 := dx*dx + dy*dy
+	t := 0.0
+	if l2 > 0 {
+		t = clampF(((px-a[0])*dx+(py-a[1])*dy)/l2, 0, 1)
+	}
+	return math.Hypot(px-(a[0]+t*dx), py-(a[1]+t*dy))
+}
+
+func distToPolyline(px, py float64, pts [][2]float64) float64 {
+	best := math.Inf(1)
+	for i := 0; i+1 < len(pts); i++ {
+		if d := distToSegment(px, py, pts[i], pts[i+1]); d < best {
+			best = d
+		}
+	}
+	return best
+}
+
+func pointInPolygon(px, py float64, poly [][2]float64) bool {
+	inside := false
+	for i, j := 0, len(poly)-1; i < len(poly); j, i = i, i+1 {
+		xi, yi := poly[i][0], poly[i][1]
+		xj, yj := poly[j][0], poly[j][1]
+		if (yi > py) != (yj > py) && px < (xj-xi)*(py-yi)/(yj-yi)+xi {
+			inside = !inside
+		}
+	}
+	return inside
+}
+
 func renderTrayPNG(size int) []byte {
 	const ss = 4
 	w := size * ss
 	img := image.NewRGBA(image.Rect(0, 0, w, w))
 	spec := trayGlyphSpecForSize(size)
-	pts := spec.pts
-	half := spec.half
+	half := spec.stroke / 2
+	coreHalf := spec.core / 2
 
 	for py := 0; py < w; py++ {
 		for px := 0; px < w; px++ {
@@ -158,27 +173,47 @@ func renderTrayPNG(size int) []byte {
 			col := trayTileColor(vx, vy)
 			// subtle top-left frosted highlight + hairline border
 			sheen := clampF(1-(vx+vy)/80, 0, 1)
-			col = blendRGB(col, [3]float64{1, 1, 1}, sheen*0.12)
+			tileSheen := func(c [3]float64) [3]float64 { return blendRGB(c, trayPaper, sheen*0.12) }
+			col = tileSheen(col)
 			if dEdge > -0.03 {
 				col = blendRGB(col, trayInk, 0.14)
 			}
 
-			// bold zigzag stroke: union of discs along the centreline
-			for _, p := range pts {
-				if math.Hypot(vx-p[0], vy-p[1]) <= half {
+			armD := distToSegment(vx, vy, trayArmStart, trayArmEnd)
+			tailD := distToPolyline(vx, vy, trayTail)
+			bigD := math.Hypot(vx-trayBigDotX, vy-trayBigDotY)
+
+			if spec.small {
+				// Simplified icon: continuous hollow arm curling into the tail.
+				if armD <= half || tailD <= half {
 					col = trayInk
-					break
 				}
-			}
-			// knockout gap following the dot outline (cuts the stroke)
-			dDot := math.Hypot(vx-spec.dotX, vy-spec.dotY)
-			if dDot <= spec.gapR {
-				col = trayTileColor(vx, vy)
-				col = blendRGB(col, [3]float64{1, 1, 1}, sheen*0.12)
-			}
-			// ink dot in the top-right corner
-			if dDot <= spec.dotR {
-				col = trayInk
+				if armD <= coreHalf {
+					col = trayPaper
+				}
+				if bigD <= spec.bigDotR {
+					col = trayInk
+				}
+			} else {
+				// Master mark: strokes cut by the rounded break band, white core
+				// line, rounded break caps, small dot, then the big dot.
+				if (armD <= half || tailD <= half) && !pointInPolygon(vx, vy, trayRailCut) {
+					col = trayInk
+				}
+				if armD <= coreHalf {
+					col = trayPaper
+				}
+				for _, c := range trayCaps {
+					if math.Hypot(vx-c[0], vy-c[1]) <= trayCapR {
+						col = trayInk
+					}
+				}
+				if math.Hypot(vx-traySmallDotX, vy-traySmallDotY) <= traySmallDotR {
+					col = trayInk
+				}
+				if bigD <= spec.bigDotR {
+					col = trayInk
+				}
 			}
 			i := img.PixOffset(px, py)
 			img.Pix[i] = uint8(col[0] * 255)
