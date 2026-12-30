@@ -235,7 +235,7 @@ func makeMistWindowBorderless(hwnd uintptr) {
 		gwlExStyle    = ^uintptr(19) // GWL_EXSTYLE (-20)
 		wsExLayered   = 0x00080000
 		lwaAlpha      = 0x00000002
-		windowOpacity = 232 // 0..255, ~91% opaque: desktop wallpaper shows through faintly
+		windowOpacity = 210 // 0..255, ~82% opaque: desktop wallpaper shows through more
 	)
 	exStyle, _, _ := procGetWindowLongPtrW.Call(hwnd, gwlExStyle)
 	exStyle |= wsExLayered

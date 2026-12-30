@@ -60,8 +60,8 @@ var (
 )
 
 const (
-	trayDotX       = 29.6
-	trayDotY       = 11.0
+	trayDotX       = 29.8
+	trayDotY       = 8.2
 	trayDotRadius  = 4.2
 	trayKnockoutR  = 6.0
 	trayGlyphWidth = 5.4
@@ -76,21 +76,34 @@ func trayTileColor(vx, vy float64) [3]float64 {
 	return lerpRGB(trayTileMid, trayTileBottom, (diag-0.5)/0.5)
 }
 
-// trayStrokeCenterline returns the zigzag centerline (straight limbs through
-// the dot centre D and the two lower corners).
+// trayStrokeCenterline returns the logo centerline: a Catmull-Rom curve
+// through the first four pen points, then a straight last stroke whose
+// centerline points at the dot centre (D, P3 and P4 are collinear).
 func trayStrokeCenterline() [][2]float64 {
-	pts := [][2]float64{{8.2, 24.4}, {29.6, 11.0}, {14.0, 30.6}, {26.04, 20.77}, {22.69, 29.98}}
+	pts := [][2]float64{{8.2, 22.8}, {23.4, 10.0}, {12.8, 27.2}, {23.07, 22.82}}
 	const perSeg = 24
 	var out [][2]float64
 	for i := 0; i < len(pts)-1; i++ {
+		p0 := pts[maxInt(0, i-1)]
+		p1 := pts[i]
+		p2 := pts[i+1]
+		p3 := pts[minInt(len(pts)-1, i+2)]
 		for k := 0; k < perSeg; k++ {
 			u := float64(k) / perSeg
-			x := pts[i][0] + (pts[i+1][0]-pts[i][0])*u
-			y := pts[i][1] + (pts[i+1][1]-pts[i][1])*u
+			u2, u3 := u*u, u*u*u
+			x := 0.5 * (2*p1[0] + (-p0[0]+p2[0])*u + (2*p0[0]-5*p1[0]+4*p2[0]-p3[0])*u2 + (-p0[0]+3*p1[0]-3*p2[0]+p3[0])*u3)
+			y := 0.5 * (2*p1[1] + (-p0[1]+p2[1])*u + (2*p0[1]-5*p1[1]+4*p2[1]-p3[1])*u2 + (-p0[1]+3*p1[1]-3*p2[1]+p3[1])*u3)
 			out = append(out, [2]float64{x, y})
 		}
 	}
-	out = append(out, pts[len(pts)-1])
+	// straight final stroke P3 -> P4
+	last := pts[len(pts)-1]
+	end := [2]float64{18.2, 33.4}
+	const lastSeg = 24
+	for k := 0; k <= lastSeg; k++ {
+		u := float64(k) / lastSeg
+		out = append(out, [2]float64{last[0] + (end[0]-last[0])*u, last[1] + (end[1]-last[1])*u})
+	}
 	return out
 }
 
