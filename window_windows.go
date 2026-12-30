@@ -5,7 +5,6 @@ package main
 import (
 	"encoding/binary"
 	"log"
-	"math"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -274,27 +273,22 @@ func makeMistWindowBorderless(hwnd uintptr) {
 	exStyle, _, _ := procGetWindowLongPtrW.Call(hwnd, gwlExStyle)
 	exStyle |= wsExLayered
 	procSetWindowLongPtrW.Call(hwnd, gwlExStyle, exStyle)
-	procSetLayeredWindowAttributes.Call(hwnd, 0, uintptr(mistWindowOpacity("light", defaultGlassLevel)), lwaAlpha)
+	procSetLayeredWindowAttributes.Call(hwnd, 0, uintptr(mistWindowOpacity("light")), lwaAlpha)
 }
 
-// 0..255 window opacity for the layered Mist window. The glass intensity
-// slider (0..100) maps linearly between these bounds; higher means less
-// see-through and crisper text/buttons. Dark theme is always a little more
-// opaque so white text holds contrast over bright wallpapers.
+// 0..255 window opacity for the layered Mist window. The glass slider changes
+// the in-page glass layers instead of this alpha, so text and buttons keep a
+// constant composited opacity. Dark theme is slightly more opaque for contrast.
 const (
-	mistWindowOpacityLightMin = 160 // level 0   (~63% opaque)
-	mistWindowOpacityLightMax = 255 // level 100 (opaque)
-	mistWindowOpacityDarkMin  = 176 // level 0   (~69% opaque)
-	mistWindowOpacityDarkMax  = 255 // level 100 (opaque)
+	mistWindowOpacityLight = 228 // ~89% opaque
+	mistWindowOpacityDark  = 234 // ~92% opaque
 )
 
-func mistWindowOpacity(theme string, level int) byte {
-	lo, hi := mistWindowOpacityLightMin, mistWindowOpacityLightMax
+func mistWindowOpacity(theme string) byte {
 	if theme == "dark" {
-		lo, hi = mistWindowOpacityDarkMin, mistWindowOpacityDarkMax
+		return mistWindowOpacityDark
 	}
-	frac := float64(clampGlassLevel(level)) / 100
-	return byte(math.Round(float64(lo) + float64(hi-lo)*frac))
+	return mistWindowOpacityLight
 }
 
 // mistWindowApplyAppearance updates the layered-window opacity when the page
@@ -313,7 +307,7 @@ func mistWindowApplyAppearance(theme string, level int) bool {
 	if hwnd == 0 {
 		return false
 	}
-	procSetLayeredWindowAttributes.Call(hwnd, 0, uintptr(mistWindowOpacity(theme, level)), 0x00000002)
+	procSetLayeredWindowAttributes.Call(hwnd, 0, uintptr(mistWindowOpacity(theme)), 0x00000002)
 	return true
 }
 

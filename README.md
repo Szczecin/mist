@@ -339,3 +339,11 @@ GPL-3.0-or-later（因依赖并内嵌 GPL 的 sing-box），见 `LICENSE`、`NOT
 - **启动按钮一键生效**：`POST /api/start` 在内核启动成功后自动调用 `ensureSystemProxy()` 开启 Windows 系统代理；托盘 Start 与桌面 AutoConnect 同样处理，服务模式保持不触碰系统代理。系统代理开启失败只记录日志、不停止已启动的内核，UI 依据 `state.system_proxy` 给出提示；“System proxy”开关保留用于运行中关闭或重试，Stop 恢复原代理。新增 `server_start_test.go`（以包级变量替换注册表操作）覆盖启动即开启、Stop 恢复、开启失败仍运行。
 - **订阅地址眼睛显隐完整实现**：按钮同时放置睁眼/闭眼 SVG，隐藏态显示睁眼、点击后切换为闭眼并高亮；`aria-pressed`、`title/aria-label` 与中文提示同步（显示订阅地址/隐藏订阅地址）。修复旧逻辑不换图标、`subDirty` 时无法隐藏、隐藏/显示丢失草稿的问题：新增 `subDraft` 保存原始输入，失焦或隐显不丢编辑，`更新订阅` 读取原始草稿。原生 WebView 实测“遮罩 → 闭眼显示完整 URL → 再点恢复遮罩”三态。
 - `go vet`、`go test -tags "with_utls with_clash_api" ./...` 通过；本轮不再只依赖 Go 单测，补做了原生 WebView2 交互验证与像素检查。
+
+## 2026-12-31 · 玻璃模型校正、单一系统代理开关、眼睛隐藏加固
+
+- **修正“文字/按钮不随不透明度变淡”的错误说法**：Win32 分层窗口 alpha 作用于整窗（含文字、按钮、图标），上一版把滑杆接到整窗 alpha，降低玻璃值会连带让前景变淡。现改为窗口 alpha 固定：亮 `228/255`（约 89%）、暗 `234/255`（约 92%），只随主题切换；滑杆只线性驱动页面内部玻璃层（面板/弹窗底色 alpha、`--glass-blur` 10–46px）。原生实测滑杆 0/55/100 时分层 alpha 恒为 228，文字与按钮的合成不透明度不随滑杆变化。
+- **按 glassmorphism 方法论强化层次**：恢复 WebView2 中的壁纸取色 `body::before` 极光渐变背景（此前 `body.webview::before{display:none}` 让面板 `backdrop-filter` 实际没有内容可模糊），面板/顶栏/弹窗对多层渐变做 10–46px 模糊与高饱和，叠加 1px 亮边、顶部高光、内圈亮环、柔和投影和半透明玻璃按钮，形成背景 → 渐变层 → 玻璃面板 → 控件 → 文字的层次。参考站点直接访问超时，按搜索到的该站方法论摘要实现；仍受窗口化 WebView2 无法把实时桌面模糊的限制（尝试 `ICoreWebView2Controller2` 透明背景 + DWM acrylic，窗口仍显示为不透明白底，已回退）。
+- **单一系统代理开关**：侧栏移除 Start/Stop 按钮和独立 System proxy switch，只保留一个主按钮“开启系统代理 / 关闭系统代理”：开启调用 `/api/start`（启动内核并开启系统代理），关闭调用 `/api/stop`（停内核并恢复原代理）；若内核已运行但系统代理未生效则重试 `/api/sysproxy`。托盘移除 Start proxy 项，只保留 System proxy 复选项并同样一键启停；AutoConnect 仍启动并开启系统代理，服务模式不触碰系统代理。
+- **订阅地址眼睛隐藏加固**：`syncSubInput()` 原先在输入框聚焦且检测到遮罩时会再次 `showSubFull()`；关闭眼睛后若焦点仍在输入框，refresh/render 可能把 URL 重新展开。现在聚焦时不再自动展开（只由 focus 事件展开），点击闭眼无条件 blur 输入框并写回遮罩值，render/定时刷新不会重新展开。原生 WebView 实测“聚焦输入框 → 点眼睛显示 → 再点输入框 → 点闭眼隐藏 → 等 7 秒刷新”保持遮罩。
+- `go vet`、`go test -tags "with_utls with_clash_api" ./...` 通过；原生截图验证滑杆 0/55/100 整窗 alpha 恒为 228，眼睛显隐与定时刷新截图验证。

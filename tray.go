@@ -19,7 +19,6 @@ type trayController struct {
 
 	mStatus   *systray.MenuItem
 	mOpen     *systray.MenuItem
-	mToggle   *systray.MenuItem
 	mSysProxy *systray.MenuItem
 	mExit     *systray.MenuItem
 
@@ -28,13 +27,11 @@ type trayController struct {
 	goneOnce  sync.Once
 
 	lastStatus     string
-	lastToggle     string
 	lastSysChecked bool
-	lastSysEnabled bool
 }
 
 func newTrayController(app *App, uiURL string, quit func()) *trayController {
-	return &trayController{app: app, uiURL: uiURL, quit: quit, stopCh: make(chan struct{}), lastSysEnabled: true}
+	return &trayController{app: app, uiURL: uiURL, quit: quit, stopCh: make(chan struct{})}
 }
 
 func (t *trayController) onReady() {
@@ -44,9 +41,7 @@ func (t *trayController) onReady() {
 	t.mStatus.Disable()
 	systray.AddSeparator()
 	t.mOpen = systray.AddMenuItem("Open Mist", "Open the Mist window")
-	t.mToggle = systray.AddMenuItem("Start proxy", "Start or stop the local proxy")
-	t.mSysProxy = systray.AddMenuItemCheckbox("System proxy", "Use Mist as the Windows system proxy", false)
-	t.mSysProxy.Disable()
+	t.mSysProxy = systray.AddMenuItemCheckbox("System proxy", "Start or stop Mist and toggle the Windows system proxy", false)
 	systray.AddSeparator()
 	t.mExit = systray.AddMenuItem("Exit Mist", "Stop the proxy, restore the system proxy and exit")
 	systray.SetOnTapped(func() { t.openUI() })
@@ -70,10 +65,22 @@ func (t *trayController) openUI() {
 	openMistWindow(t.uiURL, t.app.token)
 }
 
-func (t *trayController) toggleProxy() {
-	if t.app.core.Running() {
+// toggleMaster is the tray's single on/off control: it starts the core with
+// the system proxy, stops both, or retries the system proxy if the core is up.
+func (t *trayController) toggleMaster() {
+	running := t.app.core.Running()
+	t.app.mu.Lock()
+	sysproxy := t.app.cfg.SystemProxy
+	t.app.mu.Unlock()
+	if running && sysproxy {
 		t.app.stopCore()
-		log.Printf("tray: proxy stopped")
+		log.Printf("tray: stopped and restored system proxy")
+		return
+	}
+	if running {
+		if err := t.app.setSystemProxy(true); err != nil {
+			log.Printf("tray: system proxy error: %v", err)
+		}
 		return
 	}
 	if err := t.app.startCore(); err != nil {
@@ -85,19 +92,6 @@ func (t *trayController) toggleProxy() {
 	}
 }
 
-func (t *trayController) toggleSysProxy() {
-	t.app.mu.Lock()
-	target := !t.app.cfg.SystemProxy
-	running := t.app.core.Running()
-	t.app.mu.Unlock()
-	if !running {
-		return
-	}
-	if err := t.app.setSystemProxy(target); err != nil {
-		log.Printf("tray: system proxy error: %v", err)
-	}
-}
-
 func (t *trayController) clickLoop() {
 	for {
 		select {
@@ -105,10 +99,8 @@ func (t *trayController) clickLoop() {
 			return
 		case <-t.mOpen.ClickedCh:
 			t.openUI()
-		case <-t.mToggle.ClickedCh:
-			t.toggleProxy()
 		case <-t.mSysProxy.ClickedCh:
-			t.toggleSysProxy()
+			t.toggleMaster()
 		case <-t.mExit.ClickedCh:
 			log.Printf("tray: exit requested")
 			if t.quit != nil {
@@ -143,22 +135,6 @@ func (t *trayController) syncLoop() {
 			t.lastStatus = status
 			t.mStatus.SetTitle(status)
 			systray.SetTooltip("Mist — " + status)
-		}
-		toggle := "Start proxy"
-		if st.Running {
-			toggle = "Stop proxy"
-		}
-		if toggle != t.lastToggle {
-			t.lastToggle = toggle
-			t.mToggle.SetTitle(toggle)
-		}
-		if st.Running != t.lastSysEnabled {
-			t.lastSysEnabled = st.Running
-			if st.Running {
-				t.mSysProxy.Enable()
-			} else {
-				t.mSysProxy.Disable()
-			}
 		}
 		if st.SystemProxy != t.lastSysChecked {
 			t.lastSysChecked = st.SystemProxy

@@ -108,7 +108,6 @@
   *{box-sizing:border-box}
   html,body{height:100%}
   body{margin:0;background:var(--bg);color:var(--text);overflow:hidden;font-family:var(--font);font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased;transition:background-color var(--dur-3) var(--ease),color var(--dur-3) var(--ease)}
-  body.webview::before{display:none}
   body.webview .app, body.webview .titlebar{text-shadow:var(--text-shadow)}
   body.webview .app{-webkit-text-stroke:.1px currentColor}
   body.webview h2, body.webview #statusText, body.webview .brand-name, body.webview .tb-title, body.webview .modal-head h3{text-shadow:var(--text-shadow-strong)}
@@ -532,11 +531,7 @@
         <button id="btnGroups" class="text-btn" type="button" style="display:none">Edit group policies…</button>
         <div class="laninfo" id="lanInfo"></div>
         <div class="errbox" id="errBanner" role="alert"></div>
-        <div class="switchrow">
-          <label for="sysProxy">System proxy</label>
-          <label class="switch" title="Point the Windows system proxy at Mist (restored on stop and quit)"><input type="checkbox" id="sysProxy"><i></i></label>
-        </div>
-        <button id="btnToggle" class="btn primary">Start</button>
+        <button id="btnSysProxy" class="btn primary" type="button" aria-pressed="false">Enable system proxy</button>
       </section>
     </div>
 
@@ -961,6 +956,7 @@ const I18N = {
   "Subscription":"订阅","Profile":"配置方案","New profile…":"新建配置…","Rename…":"重命名…","Delete":"删除",
   "Subscription URL":"订阅地址","User-Agent (optional)":"User-Agent（可选）","Default browser User-Agent":"默认浏览器 User-Agent",
   "Show subscription URL":"显示订阅地址","Hide subscription URL":"隐藏订阅地址",
+  "Enable system proxy":"开启系统代理","Disable system proxy":"关闭系统代理",
   "Update subscription":"更新订阅","Updating…":"更新中…","Import share links or YAML…":"导入分享链接或 YAML…",
   "Connection":"连接","Proxy":"代理","Node":"节点","Policy":"策略","Mode":"模式","Global":"全局","Rule":"规则","Direct":"直连",
   "System proxy":"系统代理","Start":"启动","Stop":"停止","Starting…":"启动中…","Stopping…":"停止中…",
@@ -1476,10 +1472,7 @@ function showSubFull() { $('subUrl').value = subRawUrl(); }
 function showSubMasked() { $('subUrl').value = maskURL(subRawUrl()); }
 function syncSubInput() {
   const el = $('subUrl');
-  if (document.activeElement === el) {
-    if (!subPinned && el.value.indexOf('•') >= 0) showSubFull();
-    return;
-  }
+  if (document.activeElement === el) return;
   if (subPinned) {
     if (el.value !== subRawUrl()) showSubFull();
     return;
@@ -1628,11 +1621,12 @@ function render() {
   } else lan.style.display = 'none';
   const eb = $('errBanner');
   if (state.last_error) { eb.textContent = state.last_error; eb.style.display = 'block'; } else eb.style.display = 'none';
-  const btn = $('btnToggle');
-  btn.textContent = pending === 'start' ? 'Starting…' : pending === 'stop' ? 'Stopping…' : (state.running ? 'Stop' : 'Start');
-  btn.className = 'btn primary' + (state.running ? ' stop' : '');
-  btn.disabled = busy || pending !== '';
-  const sp = $('sysProxy'); sp.checked = !!state.system_proxy; sp.disabled = busy || !state.running;
+  const sp = $('btnSysProxy');
+  const proxyOn = !!(state.running && state.system_proxy);
+  sp.textContent = pending === 'start' ? 'Starting…' : pending === 'stop' ? 'Stopping…' : (proxyOn ? 'Disable system proxy' : 'Enable system proxy');
+  sp.className = 'btn primary' + (proxyOn ? ' stop' : '');
+  sp.disabled = busy || pending !== '';
+  sp.setAttribute('aria-pressed', proxyOn ? 'true' : 'false');
   const ub = $('btnUpdate');
   ub.textContent = pending === 'update' ? 'Updating…' : 'Update subscription';
   ub.disabled = busy || state.testing;
@@ -2067,10 +2061,11 @@ $('subUrl').addEventListener('blur', (e) => {
 });
 $('subReveal').addEventListener('click', () => {
   subPinned = !subPinned;
-  if (subPinned) showSubFull();
-  else {
+  if (subPinned) {
+    showSubFull();
+  } else {
+    $('subUrl').blur();
     showSubMasked();
-    if (document.activeElement === $('subUrl')) $('subUrl').blur();
   }
   syncRevealBtn();
 });
@@ -2141,26 +2136,25 @@ $('nodes').addEventListener('keydown', (e) => {
   }
 });
 
-/* ---------- start / stop / sysproxy ---------- */
-$('btnToggle').addEventListener('click', async () => {
+/* ---------- single system proxy master switch ---------- */
+$('btnSysProxy').addEventListener('click', async () => {
   if (busy || !state) return;
-  const wasRunning = state.running;
-  busy = true; pending = wasRunning ? 'stop' : 'start'; render();
+  const proxyOn = !!(state.running && state.system_proxy);
+  busy = true; pending = proxyOn ? 'stop' : 'start'; render();
   try {
-    state = await api('POST', wasRunning ? '/api/stop' : '/api/start');
-    if (wasRunning) toast('Proxy stopped');
-    else if (state.system_proxy) toast(`Proxy and system proxy enabled on 127.0.0.1:${state.mixed_port}`);
-    else toast(`Proxy listening on 127.0.0.1:${state.mixed_port}; system proxy is off`, true);
+    if (proxyOn) {
+      state = await api('POST', '/api/stop');
+      toast('Proxy stopped; system proxy restored');
+    } else if (state.running) {
+      state = await api('POST', '/api/sysproxy', { enabled: true });
+      toast('Windows system proxy enabled');
+    } else {
+      state = await api('POST', '/api/start', {});
+      if (state.running && state.system_proxy) toast(`System proxy enabled on 127.0.0.1:${state.mixed_port}`);
+      else if (state.running) toast(`Proxy listening on 127.0.0.1:${state.mixed_port}; system proxy is off`, true);
+    }
   } catch (err) { toast(err.message, true); }
   busy = false; pending = ''; render();
-});
-$('sysProxy').addEventListener('change', async (e) => {
-  if (busy || !state) return;
-  const enabled = e.target.checked;
-  busy = true; render();
-  try { state = await api('POST', '/api/sysproxy', { enabled }); toast(enabled ? 'Windows system proxy enabled' : 'Windows system proxy restored'); }
-  catch (err) { toast(err.message, true); }
-  busy = false; render();
 });
 $('btnTest').addEventListener('click', async () => {
   if (!state || busy) return;
