@@ -6,6 +6,27 @@ import (
 	"testing"
 )
 
+func TestMistWindowOpacityByTheme(t *testing.T) {
+	if got := mistWindowOpacity("light"); got != mistWindowOpacityLight {
+		t.Fatalf("light opacity = %d, want %d", got, mistWindowOpacityLight)
+	}
+	if got := mistWindowOpacity("dark"); got != mistWindowOpacityDark {
+		t.Fatalf("dark opacity = %d, want %d", got, mistWindowOpacityDark)
+	}
+	if got := mistWindowOpacity("anything-else"); got != mistWindowOpacityLight {
+		t.Fatalf("fallback opacity = %d, want light %d", got, mistWindowOpacityLight)
+	}
+	if mistWindowOpacityLight >= mistWindowOpacityDark {
+		t.Fatalf("light opacity (%d) should be more transparent than dark (%d)", mistWindowOpacityLight, mistWindowOpacityDark)
+	}
+	if mistWindowApplyTheme("sepia") {
+		t.Fatal("invalid theme must be rejected")
+	}
+	if mistWindowApplyTheme("dark") {
+		t.Fatal("theme action must report unavailable without an open window")
+	}
+}
+
 func TestRequestShowExistingWindow(t *testing.T) {
 	var gotPath, gotMethod, gotToken string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

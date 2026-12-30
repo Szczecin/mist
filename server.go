@@ -887,12 +887,19 @@ func (a *App) handleWindowAction(w http.ResponseWriter, r *http.Request) {
 	}
 	var req struct {
 		Action string `json:"action"`
+		Theme  string `json:"theme"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeErr(w, http.StatusBadRequest, err)
 		return
 	}
-	if !mistWindowAction(req.Action) {
+	ok := false
+	if req.Action == "theme" {
+		ok = mistWindowApplyTheme(req.Theme)
+	} else {
+		ok = mistWindowAction(req.Action)
+	}
+	if !ok {
 		writeErr(w, http.StatusBadRequest, errors.New("window action unavailable"))
 		return
 	}

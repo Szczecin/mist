@@ -228,19 +228,49 @@ func makeMistWindowBorderless(hwnd uintptr) {
 	// Prefer rounded corners on Windows 11; ignored on older builds.
 	corner := uint32(2) // DWMWCP_ROUND
 	procDwmSetWindowAttributeW.Call(hwnd, 33, uintptr(unsafe.Pointer(&corner)), 4)
-	// Make the whole window semi-transparent (layered alpha) so the real desktop
-	// wallpaper faintly shows through the frosted-glass UI. Layered alpha works
-	// even in sessions where DWM Acrylic/Mica backdrops are unavailable.
+	// Make the whole window semi-transparent (layered alpha) so the real
+	// desktop shows through the frosted-glass UI. Light theme is a clear glass
+	// sheet; dark theme is slightly more opaque so white text stays crisp over
+	// bright wallpapers.
 	const (
-		gwlExStyle    = ^uintptr(19) // GWL_EXSTYLE (-20)
-		wsExLayered   = 0x00080000
-		lwaAlpha      = 0x00000002
-		windowOpacity = 210 // 0..255, ~82% opaque: desktop wallpaper shows through more
+		gwlExStyle  = ^uintptr(19) // GWL_EXSTYLE (-20)
+		wsExLayered = 0x00080000
+		lwaAlpha    = 0x00000002
 	)
 	exStyle, _, _ := procGetWindowLongPtrW.Call(hwnd, gwlExStyle)
 	exStyle |= wsExLayered
 	procSetWindowLongPtrW.Call(hwnd, gwlExStyle, exStyle)
-	procSetLayeredWindowAttributes.Call(hwnd, 0, windowOpacity, lwaAlpha)
+	procSetLayeredWindowAttributes.Call(hwnd, 0, uintptr(mistWindowOpacityLight), lwaAlpha)
+}
+
+const (
+	// 0..255 window opacity for the layered Mist window.
+	mistWindowOpacityLight = 198 // ~78% opaque
+	mistWindowOpacityDark  = 214 // ~84% opaque
+)
+
+func mistWindowOpacity(theme string) byte {
+	if theme == "dark" {
+		return mistWindowOpacityDark
+	}
+	return mistWindowOpacityLight
+}
+
+// mistWindowApplyTheme updates the layered-window opacity when the page
+// switches between the light and dark glass themes.
+func mistWindowApplyTheme(theme string) bool {
+	theme = strings.ToLower(strings.TrimSpace(theme))
+	if theme != "light" && theme != "dark" {
+		return false
+	}
+	mistWin.mu.Lock()
+	hwnd := mistWin.hwnd
+	mistWin.mu.Unlock()
+	if hwnd == 0 {
+		return false
+	}
+	procSetLayeredWindowAttributes.Call(hwnd, 0, uintptr(mistWindowOpacity(theme)), 0x00000002)
+	return true
 }
 
 // setMistWindowIcon applies the runtime-rendered ICO as small/large window
