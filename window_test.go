@@ -30,10 +30,16 @@ func TestMistWindowOpacityByThemeAndGlassLevel(t *testing.T) {
 	if d1, d2 := lightMid-int(mistWindowOpacity("light", 0)), int(mistWindowOpacity("light", 100))-lightMid; d1-d2 > 1 || d2-d1 > 1 {
 		t.Fatalf("light opacity should be linear: step1=%d step2=%d", d1, d2)
 	}
-	for _, level := range []int{0, 25, 55, 100} {
+	for _, level := range []int{0, 25, 55, 90} {
 		if mistWindowOpacity("light", level) >= mistWindowOpacity("dark", level) {
 			t.Fatalf("level %d: light should be more transparent than dark", level)
 		}
+	}
+	if mistWindowOpacity("light", 99) > mistWindowOpacity("dark", 99) {
+		t.Fatal("dark opacity must never be lower than light opacity")
+	}
+	if mistWindowOpacity("light", 100) != 255 || mistWindowOpacity("dark", 100) != 255 {
+		t.Fatal("level 100 should be fully opaque in both themes")
 	}
 	prev := mistWindowOpacity("light", 0)
 	for level := 1; level <= 100; level++ {

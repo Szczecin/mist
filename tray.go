@@ -78,6 +78,10 @@ func (t *trayController) toggleProxy() {
 	}
 	if err := t.app.startCore(); err != nil {
 		log.Printf("tray: start failed: %v", err)
+		return
+	}
+	if err := t.app.ensureSystemProxy(); err != nil {
+		log.Printf("tray: system proxy error: %v", err)
 	}
 }
 

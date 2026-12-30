@@ -331,3 +331,11 @@ GPL-3.0-or-later（因依赖并内嵌 GPL 的 sing-box），见 `LICENSE`、`NOT
 - **文字/按钮的玻璃层次**：按钮、图标按钮、排序下拉、停止按钮与胶囊控件改为半透明玻璃填充 + 顶部高光 `--btn-sheen` + `backdrop-filter: blur(14px) saturate(165%)`（强调/主操作按钮保持不透明强调色）；文字与按钮填充不随档位大幅变化，窗口 alpha 下限提高并收紧文字阴影，保证清晰。面板/模态/顶栏的模糊半径随玻璃档位线性变化。
 - **顶部边线融合**：`.titlebar` 改为透明无底色、无底边框、无阴影，与页面共用同一背景；`makeMistWindowBorderless` 追加 `DWMWA_BORDER_COLOR = DWMWA_COLOR_NONE` 去掉 Win32/DWM 1px 外框，窗口顶边不再出现分隔线。
 - `go vet`、`go test -tags "with_utls with_clash_api" ./...` 通过；原生 WebView2 窗口实测亮/暗主题、滑动预览（暗色 55→81：alpha 234→243）、取消恢复（234）与保存 `glass_level` 生效；标题栏与顶边融合验证。
+
+## 2026-12-31 · 修正顶部 7px 透明框、玻璃区间扩大、一键启动系统代理、订阅地址眼睛
+
+- **顶部边线的真正来源**：上一版去掉标题栏底色/边框和 DWM border 后仍保留了用于原生缩放的 `WS_THICKFRAME`，导致客户区四边各缩进 7px（实测 `1226×806 @ +7,+7`），页面顶部留下 7px 未绘制的透明带。现在通过 `SetWindowLongPtr(GWLP_WNDPROC)` 子类化窗口，拦截 `WM_NCCALCSIZE` 让 WebView2 客户区铺满整个窗口（实测 `1240×820 @ +0,+0`），圆角仍由 DWM 裁切；缩放改由页面边缘 5px / 角落 11px 透明把手触发 `/api/window/action` 的 `resize:n|s|e|w|ne|nw|se|sw`、`resizeMove`、`resizeEnd`（Win32 端按光标位移 `SetWindowPos`，最小 720×540）。原生实测鼠标拖右边缘 1240→1120，顶部像素从 y=0 起就是页面色。
+- **玻璃区间再扩大 + 文案直白**：窗口 alpha 亮色 `160..255`（约 63%–100%）、暗色 `176..255`（约 69%–100%）；面板/顶栏底色与 `--glass-blur`（10–46px）线性区间同步拉宽。滑块端点由“清澈/沉稳”改为“更透明 / 更不透明”，提示改为“0 最透明、100 完全不透明；文字与按钮保持清晰”。原生实测亮色 0/55/100 → alpha 160/212/255，取消后恢复 212；默认 level 55 对应约 83%（亮）/86%（暗）。
+- **启动按钮一键生效**：`POST /api/start` 在内核启动成功后自动调用 `ensureSystemProxy()` 开启 Windows 系统代理；托盘 Start 与桌面 AutoConnect 同样处理，服务模式保持不触碰系统代理。系统代理开启失败只记录日志、不停止已启动的内核，UI 依据 `state.system_proxy` 给出提示；“System proxy”开关保留用于运行中关闭或重试，Stop 恢复原代理。新增 `server_start_test.go`（以包级变量替换注册表操作）覆盖启动即开启、Stop 恢复、开启失败仍运行。
+- **订阅地址眼睛显隐完整实现**：按钮同时放置睁眼/闭眼 SVG，隐藏态显示睁眼、点击后切换为闭眼并高亮；`aria-pressed`、`title/aria-label` 与中文提示同步（显示订阅地址/隐藏订阅地址）。修复旧逻辑不换图标、`subDirty` 时无法隐藏、隐藏/显示丢失草稿的问题：新增 `subDraft` 保存原始输入，失焦或隐显不丢编辑，`更新订阅` 读取原始草稿。原生 WebView 实测“遮罩 → 闭眼显示完整 URL → 再点恢复遮罩”三态。
+- `go vet`、`go test -tags "with_utls with_clash_api" ./...` 通过；本轮不再只依赖 Go 单测，补做了原生 WebView2 交互验证与像素检查。

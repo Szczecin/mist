@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log"
 	"net"
 	"net/http"
 	"net/url"
@@ -329,11 +330,18 @@ func (a *App) stopCore() {
 	a.traffic.Stop()
 	a.lastError = ""
 	if a.cfg.SystemProxy {
-		_ = DisableSystemProxy()
+		_ = systemProxyDisable()
 		a.cfg.SystemProxy = false
 		_ = saveConfig(a.cfg)
 	}
 }
+
+// System proxy operations are package variables so tests can stub them
+// without touching the real WinINet registry.
+var (
+	systemProxyEnable  = EnableSystemProxy
+	systemProxyDisable = DisableSystemProxy
+)
 
 // --- subscription -----------------------------------------------------------
 
@@ -1055,6 +1063,11 @@ func (a *App) handleStart(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err)
 		return
 	}
+	if !a.serviceMode {
+		if err := a.ensureSystemProxy(); err != nil {
+			log.Printf("start: system proxy enable failed: %v", err)
+		}
+	}
 	writeJSON(w, http.StatusOK, a.state())
 }
 
@@ -1192,6 +1205,19 @@ func (a *App) handleGroups(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, a.state())
 }
 
+// ensureSystemProxy turns the Windows system proxy on after a successful
+// Start, so one click starts both the local proxy and system-wide routing.
+func (a *App) ensureSystemProxy() error {
+	a.mu.Lock()
+	enabled := a.cfg.SystemProxy
+	running := a.core.Running()
+	a.mu.Unlock()
+	if !running || enabled {
+		return nil
+	}
+	return a.setSystemProxy(true)
+}
+
 // setSystemProxy enables or disables the Windows system proxy and persists the
 // setting. On disable the original proxy values are restored from the backup.
 func (a *App) setSystemProxy(enabled bool) error {
@@ -1201,12 +1227,12 @@ func (a *App) setSystemProxy(enabled bool) error {
 		if !a.core.Running() {
 			return errors.New("start the proxy before enabling the system proxy")
 		}
-		if err := EnableSystemProxy(a.cfg.MixedPort); err != nil {
+		if err := systemProxyEnable(a.cfg.MixedPort); err != nil {
 			return err
 		}
 		a.cfg.SystemProxy = true
 	} else {
-		if err := DisableSystemProxy(); err != nil {
+		if err := systemProxyDisable(); err != nil {
 			return err
 		}
 		a.cfg.SystemProxy = false

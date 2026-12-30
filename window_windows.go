@@ -41,7 +41,27 @@ var (
 	procCreateIconFromResourceW    = winUser32.NewProc("CreateIconFromResourceEx")
 	procDwmSetWindowAttributeW     = winDwmapi.NewProc("DwmSetWindowAttribute")
 	procSetLayeredWindowAttributes = winUser32.NewProc("SetLayeredWindowAttributes")
+	procCallWindowProcW            = winUser32.NewProc("CallWindowProcW")
 )
+
+var (
+	mistOldWndProc      uintptr
+	mistWndProcCallback = syscall.NewCallback(mistWindowProc)
+)
+
+// mistWindowProc makes the WebView2 client cover the whole borderless window.
+// Keeping WS_THICKFRAME for native resizing otherwise leaves a ~7 px invisible
+// non-client frame around the page, which shows the desktop as a stray edge.
+func mistWindowProc(hwnd, msg, wParam, lParam uintptr) uintptr {
+	if msg == 0x0083 && wParam != 0 { // WM_NCCALCSIZE
+		return 0
+	}
+	if mistOldWndProc == 0 {
+		return 0
+	}
+	r, _, _ := procCallWindowProcW.Call(mistOldWndProc, hwnd, msg, wParam, lParam)
+	return r
+}
 
 type winPoint struct{ X, Y int32 }
 type winRect struct{ Left, Top, Right, Bottom int32 }
@@ -60,6 +80,14 @@ var mistDrag struct {
 	offX   int32
 	offY   int32
 	active bool
+}
+
+var mistResize struct {
+	mu     sync.Mutex
+	active bool
+	edges  string
+	start  winRect
+	cursor winPoint
 }
 
 // openMistWindow opens (or re-shows) the in-process WebView2 window. If
@@ -209,6 +237,7 @@ func showMistWindow(hwnd uintptr) {
 func makeMistWindowBorderless(hwnd uintptr) {
 	const (
 		gwlStyle        = ^uintptr(15) // GWL_STYLE (-16)
+		gwlWndProc      = ^uintptr(3)  // GWLP_WNDPROC (-4)
 		wsCaption       = 0x00C00000
 		wsVisible       = 0x10000000
 		wsPopup         = 0x80000000
@@ -225,6 +254,8 @@ func makeMistWindowBorderless(hwnd uintptr) {
 	style &^= wsCaption
 	style |= wsVisible | wsPopup | wsThickFrame | wsMinimizeBox | wsMaximizeBox | wsSysMenu
 	procSetWindowLongPtrW.Call(hwnd, gwlStyle, style)
+	oldProc, _, _ := procSetWindowLongPtrW.Call(hwnd, gwlWndProc, mistWndProcCallback)
+	mistOldWndProc = oldProc
 	procSetWindowPosW.Call(hwnd, 0, 0, 0, 0, 0, swpFrameChanged|swpNoMove|swpNoSize|swpNoZOrder)
 	// Prefer rounded corners on Windows 11; ignored on older builds.
 	corner := uint32(2) // DWMWCP_ROUND
@@ -251,10 +282,10 @@ func makeMistWindowBorderless(hwnd uintptr) {
 // see-through and crisper text/buttons. Dark theme is always a little more
 // opaque so white text holds contrast over bright wallpapers.
 const (
-	mistWindowOpacityLightMin = 204 // level 0   (~80% opaque)
-	mistWindowOpacityLightMax = 246 // level 100 (~96% opaque)
-	mistWindowOpacityDarkMin  = 214 // level 0   (~84% opaque)
-	mistWindowOpacityDarkMax  = 250 // level 100 (~98% opaque)
+	mistWindowOpacityLightMin = 160 // level 0   (~63% opaque)
+	mistWindowOpacityLightMax = 255 // level 100 (opaque)
+	mistWindowOpacityDarkMin  = 176 // level 0   (~69% opaque)
+	mistWindowOpacityDarkMax  = 255 // level 100 (opaque)
 )
 
 func mistWindowOpacity(theme string, level int) byte {
@@ -375,7 +406,77 @@ func mistWindowAction(action string) bool {
 		mistDrag.mu.Lock()
 		mistDrag.active = false
 		mistDrag.mu.Unlock()
+	case "resizeMove":
+		mistResize.mu.Lock()
+		active, edges, start, startPt := mistResize.active, mistResize.edges, mistResize.start, mistResize.cursor
+		mistResize.mu.Unlock()
+		if active {
+			var pt winPoint
+			if ok, _, _ := procGetCursorPosW.Call(uintptr(unsafe.Pointer(&pt))); ok != 0 {
+				dx, dy := pt.X-startPt.X, pt.Y-startPt.Y
+				left, top, right, bottom := start.Left, start.Top, start.Right, start.Bottom
+				const minW, minH = 720, 540
+				if strings.Contains(edges, "e") {
+					right += dx
+				}
+				if strings.Contains(edges, "w") {
+					left += dx
+					if right-left < minW {
+						left = right - minW
+					}
+				}
+				if strings.Contains(edges, "s") {
+					bottom += dy
+				}
+				if strings.Contains(edges, "n") {
+					top += dy
+					if bottom-top < minH {
+						top = bottom - minH
+					}
+				}
+				const swpNoZOrder = 0x0004
+				const swpNoActivate = 0x0010
+				procSetWindowPosW.Call(hwnd, 0, uintptr(int(left)), uintptr(int(top)), uintptr(int(right-left)), uintptr(int(bottom-top)), swpNoZOrder|swpNoActivate)
+			}
+		}
+	case "resizeEnd":
+		mistResize.mu.Lock()
+		mistResize.active = false
+		mistResize.mu.Unlock()
 	default:
+		if strings.HasPrefix(action, "resize:") {
+			edges := action[len("resize:"):]
+			valid := false
+			switch len(edges) {
+			case 1:
+				valid = strings.ContainsAny(edges, "nsew")
+			case 2:
+				a, b := edges[0], edges[1]
+				valid = (strings.ContainsRune("ns", rune(a)) && strings.ContainsRune("ew", rune(b))) ||
+					(strings.ContainsRune("ew", rune(a)) && strings.ContainsRune("ns", rune(b)))
+			}
+			if !valid {
+				return false
+			}
+			var pt winPoint
+			if ok, _, _ := procGetCursorPosW.Call(uintptr(unsafe.Pointer(&pt))); ok == 0 {
+				return false
+			}
+			if z, _, _ := procIsZoomedW.Call(hwnd); z != 0 {
+				return true // do not resize while maximized
+			}
+			var rc winRect
+			if ok, _, _ := procGetWindowRectW.Call(hwnd, uintptr(unsafe.Pointer(&rc))); ok == 0 {
+				return false
+			}
+			mistResize.mu.Lock()
+			mistResize.active = true
+			mistResize.edges = edges
+			mistResize.start = rc
+			mistResize.cursor = pt
+			mistResize.mu.Unlock()
+			return true
+		}
 		return false
 	}
 	return true

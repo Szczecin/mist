@@ -133,6 +133,8 @@ func main() {
 	if cfg.AutoConnect {
 		if err := app.startCore(); err != nil {
 			log.Printf("auto connect failed: %v", err)
+		} else if err := app.ensureSystemProxy(); err != nil {
+			log.Printf("auto system proxy failed: %v", err)
 		}
 	}
 
