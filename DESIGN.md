@@ -117,3 +117,10 @@ Replaced the plain DITING-style surfaces with real frosted glass and made the pa
 ## 2026-12-30 — Bigger dot cutting only the corner (current)
 
 - Ink dot radius 3.1 → **4.2**, knockout radius 5.0 → **6.0**, positioned outside the top-right elbow of the zigzag (elbow centre is 6.65 from the dot, i.e. still outside the 6.0 knockout circle), so only roughly 2 units of the outer corner are shaved off and the stroke stays connected; the mark is no longer cut across a cluster of strokes. Stroke width 5.4 and the white glass tile are unchanged; favicon and `tray_icon.go` updated to match.
+
+## 2026-12-30 · Desktop wallpaper image as the UI canvas with see-through glass (current)
+
+- Added authenticated `GET /api/wallpaper/image` serving the current desktop wallpaper file directly (same `MIST_WALLPAPER` / SPI / TranscodedWallpaper / CachedFiles resolution, `http.DetectContentType` MIME, `no-store`). CSP `img-src` now allows `blob:`; the page fetches the image with the UI token, creates an object URL and sets it as the full-window `.wallpaper` layer (`background-size: cover`), reloading it whenever the palette signature changes.
+- The synthetic aurora washes are kept only as fallback: the real wallpaper now sits at `z-index: 0` under a light `--wallpaper-veil`. Glass panels have slightly higher opacity (light .56/.50/.54/.80, dark .60/.54/.58/.82) over the existing 20–40 px `backdrop-filter`, so the wallpaper is sharp in the 12 px gaps/margins and shows through panels as blurred frosted glass. Title bar and top bar share the neutral `--top-glass` so they stay in sync with the wallpaper and theme; the JS `--top-glass` accent override was removed. Accent tokens still come from the wallpaper palette.
+- Added `wallpaper_test.go` coverage for `/api/wallpaper/image` (auth 403, bytes + MIME, POST 405). Verified in the real WebView2 window in light and dark; `go vet` clean, full suite passes.
+- (Logo candidates with both cut-corner centerlines meeting at the dot centre were only rendered as a preview PNG; the logo in the app was not changed this round.)

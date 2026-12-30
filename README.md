@@ -289,3 +289,11 @@ GPL-3.0-or-later（因依赖并内嵌 GPL 的 sing-box），见 `LICENSE`、`NOT
 ## 2026-12-30 · Logo 圆点加大，仅切折角
 
 - 墨点半径 r 3.1 → **4.2**，挖空圈半径 5.0 → **6.0**，并移到折线右上折角外侧（折角中心到圆点 6.65，仍在挖空圈外），因此只切掉折角外侧约 2 个单位，折线其余部分与连接完整保留；不再出现多根线汇集处被整块切掉的情况。笔触 5.4、白玻璃底板不变；favicon 与 `tray_icon.go` 同步更新。
+
+## 2026-12-30 · UI 背景直接使用系统桌面壁纸 + 毛玻璃透视
+
+- 新增需 UI token 的 `GET /api/wallpaper/image`，直接返回当前桌面壁纸文件（`MIST_WALLPAPER` / SPI / TranscodedWallpaper / CachedFiles 解析，`http.DetectContentType` 判定 MIME，`Cache-Control: no-store`）；CSP 的 `img-src` 允许 `blob:`，前端用带 token 的 fetch 取回图片后以 `URL.createObjectURL` 设为全屏 `.wallpaper` 背景层（`cover`），壁纸变化时随 `/api/wallpaper` 签名刷新自动重新加载。
+- 界面不再合成极光光斑作为主背景（保留为取图失败时的兜底）：`.wallpaper` 在最底层展示**真实桌面壁纸**，上面叠加很薄的 `--wallpaper-veil` 让它柔和；侧栏/台账/顶栏/弹窗用半透明白/黑玻璃（亮色 .56/.50/.54/.80，暗色 .60/.54/.58/.82）+ 20–40px `backdrop-filter`，壁纸在卡片间隙/边距清晰可见，在玻璃面板后变成模糊透出的图案；顶栏标题栏共用 `--top-glass` 中性染色玻璃，随壁纸与主题同步。
+- 强调色仍由壁纸调色板生成（按钮/选中态/焦点与壁纸协调）；移除 JS 对 `--top-glass` 的强调色覆盖。`wallpaper_test.go` 新增 `/api/wallpaper/image` 鉴权/内容/MIME/405 测试。
+- 真实 WebView2 窗口截图验证亮/暗主题：面板透出模糊壁纸、间隙显示清晰壁纸、标题栏与顶栏同步；`go vet` 0 警告、全量测试通过。
+- （Logo 的「折角中心线交于圆心」候选方案仅输出预览图，待确认后再应用，本次未改 Logo。）

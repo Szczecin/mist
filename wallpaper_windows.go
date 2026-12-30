@@ -9,6 +9,7 @@ import (
 	_ "image/gif"
 	_ "image/jpeg"
 	_ "image/png"
+	"io"
 	"math"
 	"net/http"
 	"os"
@@ -368,4 +369,54 @@ func (a *App) handleWallpaper(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusOK, currentWallpaperPalette())
+}
+
+// currentWallpaperFile returns the first readable wallpaper image path and its
+// detected MIME type.
+func currentWallpaperFile() (string, string) {
+	for _, path := range wallpaperCandidates() {
+		info, err := os.Stat(path)
+		if err != nil || info.IsDir() || info.Size() == 0 || info.Size() > maxWallpaperBytes {
+			continue
+		}
+		f, err := os.Open(path)
+		if err != nil {
+			continue
+		}
+		head := make([]byte, 512)
+		n, _ := f.Read(head)
+		f.Close()
+		if n == 0 {
+			continue
+		}
+		ct := http.DetectContentType(head[:n])
+		if !strings.HasPrefix(ct, "image/") {
+			continue
+		}
+		return path, ct
+	}
+	return "", ""
+}
+
+// handleWallpaperImage serves the current desktop wallpaper image so the UI can
+// render it directly behind translucent frosted-glass panels.
+func (a *App) handleWallpaperImage(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		writeErr(w, http.StatusMethodNotAllowed, errors.New("method not allowed"))
+		return
+	}
+	path, ct := currentWallpaperFile()
+	if path == "" {
+		writeErr(w, http.StatusNotFound, errors.New("wallpaper image unavailable"))
+		return
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		writeErr(w, http.StatusNotFound, errors.New("wallpaper image unavailable"))
+		return
+	}
+	defer f.Close()
+	w.Header().Set("Content-Type", ct)
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = io.Copy(w, f)
 }

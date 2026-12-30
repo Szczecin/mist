@@ -775,6 +775,7 @@ func (a *App) handler() http.Handler {
 	mux.HandleFunc("/api/window/show", a.auth(a.handleWindowShow))
 	mux.HandleFunc("/api/window/action", a.auth(a.handleWindowAction))
 	mux.HandleFunc("/api/wallpaper", a.auth(a.handleWallpaper))
+	mux.HandleFunc("/api/wallpaper/image", a.auth(a.handleWallpaperImage))
 	mux.HandleFunc("/api/logs", a.auth(a.handleLogs))
 	mux.HandleFunc("/api/traffic", a.auth(a.handleTraffic))
 	mux.HandleFunc("/api/subscription", a.auth(a.handleSubscription))
@@ -855,7 +856,7 @@ func (a *App) handleIndex(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 	_, _ = w.Write(raw)
 }
 
