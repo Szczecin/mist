@@ -285,3 +285,7 @@ GPL-3.0-or-later（因依赖并内嵌 GPL 的 sing-box），见 `LICENSE`、`NOT
 - **独立窗口 + 同步标题栏**：恢复进程内 WebView2 无边框窗口（`window_windows.go`，`go-webview2`，不可用时回退 Chrome/Edge `--app`）。WebView2 中页面显示 38px 自绘 `.titlebar`（图标 + Mist + 最小化/最大化/关闭到托盘），背景与顶栏共用 `--top-glass` 染色玻璃并随壁纸与浅/暗主题实时同步；窗口操作走鉴权 `POST /api/window/action`（min / max / close / dragStart / dragMove / dragEnd），重复启动或托盘唤回走 `POST /api/window/show`。浏览器回退模式下标题栏隐藏，界面与原版一致。
 - **修复托盘右键退出不生效**：退出清理 `quitFunc` 与托盘 `onExit` 调用 `closeMistWindow()`——向 WebView2 窗口发送 `WM_CLOSE` 并终止回退浏览器进程；实测 `POST /api/quit` 后约 0.3 秒内 `mist.exe` 退出、窗口销毁、`ui.token` 删除、WebView2 子进程退出。
 - `go vet` 0 警告，全量测试通过（含恢复的 `window_test.go`）；真实 WebView2 窗口验证亮/暗标题栏、拖动、最大化/还原、关闭隐藏、重复启动唤回与退出清理。
+
+## 2026-12-30 · Logo 圆点加大，仅切折角
+
+- 墨点半径 r 3.1 → **4.2**，挖空圈半径 5.0 → **6.0**，并移到折线右上折角外侧（折角中心到圆点 6.65，仍在挖空圈外），因此只切掉折角外侧约 2 个单位，折线其余部分与连接完整保留；不再出现多根线汇集处被整块切掉的情况。笔触 5.4、白玻璃底板不变；favicon 与 `tray_icon.go` 同步更新。
