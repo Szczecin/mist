@@ -21,9 +21,8 @@
     --bg:#ECF3F1; --bg-2:#E3EDEA;
     --aurora-1:rgba(226,168,187,.82); --aurora-2:rgba(110,180,174,.76); --aurora-3:rgba(170,160,218,.74); --aurora-4:rgba(236,200,148,.70);
     --text:#13231F; --muted:#485C57; --dim:#6A7E79;
-    --glass-1:rgba(255,255,255,.56); --glass-2:rgba(255,255,255,.50); --glass-3:rgba(255,255,255,.62); --glass-4:rgba(252,254,253,.80);
-    --top-glass:rgba(255,255,255,.54);
-    --wallpaper-veil:linear-gradient(160deg, rgba(250,251,249,.22), rgba(12,28,24,.08));
+    --glass-1:rgba(255,255,255,.40); --glass-2:rgba(255,255,255,.34); --glass-3:rgba(255,255,255,.48); --glass-4:rgba(252,254,253,.70);
+    --top-glass:rgba(255,255,255,.42);
     --sheen:linear-gradient(155deg, rgba(255,255,255,.46) 0%, rgba(255,255,255,.04) 42%, rgba(255,255,255,.20) 100%);
     --sheen-soft:linear-gradient(150deg, rgba(255,255,255,.34) 0%, rgba(255,255,255,0) 52%, rgba(255,255,255,.12) 100%);
     --glass-edge:rgba(255,255,255,.72); --glass-edge-strong:rgba(255,255,255,.94); --glass-edge-2:rgba(18,52,44,.12);
@@ -60,9 +59,8 @@
     --bg:#0B1114; --bg-2:#0F171B;
     --aurora-1:rgba(176,104,138,.64); --aurora-2:rgba(72,152,146,.58); --aurora-3:rgba(118,108,178,.60); --aurora-4:rgba(190,142,94,.52);
     --text:#EEF5F3; --muted:#A4B7B2; --dim:#7C918C;
-    --glass-1:rgba(15,22,26,.60); --glass-2:rgba(11,17,21,.54); --glass-3:rgba(34,44,50,.60); --glass-4:rgba(15,22,27,.82);
-    --top-glass:rgba(18,24,28,.58);
-    --wallpaper-veil:linear-gradient(160deg, rgba(6,10,12,.44), rgba(6,10,12,.62));
+    --glass-1:rgba(15,22,26,.44); --glass-2:rgba(11,17,21,.38); --glass-3:rgba(34,44,50,.52); --glass-4:rgba(15,22,27,.74);
+    --top-glass:rgba(18,24,28,.44);
     --sheen:linear-gradient(155deg, rgba(255,255,255,.10) 0%, rgba(255,255,255,0) 42%, rgba(255,255,255,.035) 100%);
     --sheen-soft:linear-gradient(150deg, rgba(255,255,255,.08) 0%, rgba(255,255,255,0) 52%, rgba(255,255,255,.02) 100%);
     --glass-edge:rgba(255,255,255,.15); --glass-edge-strong:rgba(255,255,255,.26); --glass-edge-2:rgba(255,255,255,.10);
@@ -101,8 +99,8 @@
   *{box-sizing:border-box}
   html,body{height:100%}
   body{margin:0;background:var(--bg);color:var(--text);overflow:hidden;font-family:var(--font);font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased;transition:background-color var(--dur-3) var(--ease),color var(--dur-3) var(--ease)}
-  .wallpaper{position:fixed;inset:0;z-index:0;pointer-events:none;background-position:center center;background-size:cover;background-repeat:no-repeat}
-  .wallpaper::after{content:"";position:absolute;inset:0;background:var(--wallpaper-veil)}
+  body.webview::before{display:none}
+  html:has(body.webview){background:transparent}
   body::before{content:"";position:fixed;inset:-8%;z-index:0;pointer-events:none;
     background:
       radial-gradient(circle 46vmax at 12% 14%, var(--aurora-1) 0%, var(--aurora-1) 30%, transparent 74%),
@@ -403,7 +401,6 @@
 </style>
 </head>
 <body>
-<div class="wallpaper" id="wallpaper" aria-hidden="true"></div>
 <header class="titlebar" id="titlebar" aria-label="Window title bar">
   <img id="tbIcon" class="tb-icon" alt="" width="17" height="17">
   <span class="tb-title">Mist</span>
@@ -1307,21 +1304,6 @@ function applyWallpaperTheme(eff) {
   rs.setProperty('--shadow-accent', sh);
   rs.setProperty('--shadow-accent-hover', shHover);
 }
-let wpImageUrl = '';
-async function refreshWallpaperImage() {
-  try {
-    const res = await fetch('/api/wallpaper/image', { headers: { 'X-Mist-Token': TOKEN } });
-    if (!res.ok) return;
-    const blob = await res.blob();
-    const url = URL.createObjectURL(blob);
-    const el = $('wallpaper');
-    if (!el) { URL.revokeObjectURL(url); return; }
-    const old = wpImageUrl;
-    wpImageUrl = url;
-    el.style.backgroundImage = `url("${url}")`;
-    if (old) setTimeout(() => URL.revokeObjectURL(old), 1500);
-  } catch (e) {}
-}
 async function refreshWallpaper() {
   try {
     const w = await api('GET', '/api/wallpaper');
@@ -1330,7 +1312,6 @@ async function refreshWallpaper() {
     if (sig === wpSig) return;
     wpSig = sig; wpPalette = w;
     applyTheme();
-    refreshWallpaperImage();
   } catch (e) {}
 }
 function applyTheme() {

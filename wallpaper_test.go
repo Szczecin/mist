@@ -5,7 +5,6 @@ import (
 	"image"
 	"image/color"
 	"image/png"
-	"io"
 	"math"
 	"net/http"
 	"net/http/httptest"
@@ -186,71 +185,5 @@ func TestWallpaperOverrideAndHandler(t *testing.T) {
 	res2.Body.Close()
 	if res2.StatusCode != http.StatusMethodNotAllowed {
 		t.Fatalf("POST status = %d, want 405", res2.StatusCode)
-	}
-}
-
-func TestWallpaperImageHandler(t *testing.T) {
-	dir := t.TempDir()
-	path := filepath.Join(dir, "wall.png")
-	img := fillBands(32, 24, []testBand{
-		{0, 12, color.NRGBA{0x30, 0x55, 0x80, 0xFF}},
-		{12, 24, color.NRGBA{0xE0, 0xC0, 0x70, 0xFF}},
-	})
-	f, err := os.Create(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := png.Encode(f, img); err != nil {
-		f.Close()
-		t.Fatal(err)
-	}
-	f.Close()
-	want, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("MIST_WALLPAPER", path)
-
-	app := &App{token: "test-token"}
-	srv := httptest.NewServer(app.handler())
-	defer srv.Close()
-
-	req, _ := http.NewRequest(http.MethodGet, srv.URL+"/api/wallpaper/image", nil)
-	res, err := http.DefaultClient.Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	res.Body.Close()
-	if res.StatusCode != http.StatusForbidden {
-		t.Fatalf("unauthenticated status = %d, want 403", res.StatusCode)
-	}
-
-	req, _ = http.NewRequest(http.MethodGet, srv.URL+"/api/wallpaper/image", nil)
-	req.Header.Set("X-Mist-Token", "test-token")
-	res, err = http.DefaultClient.Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	body, _ := io.ReadAll(res.Body)
-	res.Body.Close()
-	if res.StatusCode != http.StatusOK {
-		t.Fatalf("authorized status = %d, want 200", res.StatusCode)
-	}
-	if ct := res.Header.Get("Content-Type"); !strings.HasPrefix(ct, "image/png") {
-		t.Fatalf("content-type = %q, want image/png", ct)
-	}
-	if string(body) != string(want) {
-		t.Fatalf("served %d bytes, want %d", len(body), len(want))
-	}
-
-	req, _ = http.NewRequest(http.MethodPost, srv.URL+"/api/wallpaper/image", strings.NewReader("{}"))
-	req.Header.Set("X-Mist-Token", "test-token")
-	res, err = http.DefaultClient.Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	res.Body.Close()
-	if res.StatusCode != http.StatusMethodNotAllowed {
-		t.Fatalf("POST status = %d, want 405", res.StatusCode)
 	}
 }

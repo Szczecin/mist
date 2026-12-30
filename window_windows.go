@@ -27,18 +27,19 @@ var (
 	winUser32 = syscall.NewLazyDLL("user32.dll")
 	winDwmapi = syscall.NewLazyDLL("dwmapi.dll")
 
-	procGetWindowRectW          = winUser32.NewProc("GetWindowRect")
-	procSetWindowPosW           = winUser32.NewProc("SetWindowPos")
-	procShowWindowW             = winUser32.NewProc("ShowWindow")
-	procIsZoomedW               = winUser32.NewProc("IsZoomed")
-	procGetCursorPosW           = winUser32.NewProc("GetCursorPos")
-	procGetWindowLongPtrW       = winUser32.NewProc("GetWindowLongPtrW")
-	procSetWindowLongPtrW       = winUser32.NewProc("SetWindowLongPtrW")
-	procSetForegroundWindowW    = winUser32.NewProc("SetForegroundWindow")
-	procSendMessageW            = winUser32.NewProc("SendMessageW")
-	procPostMessageW            = winUser32.NewProc("PostMessageW")
-	procCreateIconFromResourceW = winUser32.NewProc("CreateIconFromResourceEx")
-	procDwmSetWindowAttributeW  = winDwmapi.NewProc("DwmSetWindowAttribute")
+	procGetWindowRectW             = winUser32.NewProc("GetWindowRect")
+	procSetWindowPosW              = winUser32.NewProc("SetWindowPos")
+	procShowWindowW                = winUser32.NewProc("ShowWindow")
+	procIsZoomedW                  = winUser32.NewProc("IsZoomed")
+	procGetCursorPosW              = winUser32.NewProc("GetCursorPos")
+	procGetWindowLongPtrW          = winUser32.NewProc("GetWindowLongPtrW")
+	procSetWindowLongPtrW          = winUser32.NewProc("SetWindowLongPtrW")
+	procSetForegroundWindowW       = winUser32.NewProc("SetForegroundWindow")
+	procSendMessageW               = winUser32.NewProc("SendMessageW")
+	procPostMessageW               = winUser32.NewProc("PostMessageW")
+	procCreateIconFromResourceW    = winUser32.NewProc("CreateIconFromResourceEx")
+	procDwmSetWindowAttributeW     = winDwmapi.NewProc("DwmSetWindowAttribute")
+	procSetLayeredWindowAttributes = winUser32.NewProc("SetLayeredWindowAttributes")
 )
 
 type winPoint struct{ X, Y int32 }
@@ -227,6 +228,19 @@ func makeMistWindowBorderless(hwnd uintptr) {
 	// Prefer rounded corners on Windows 11; ignored on older builds.
 	corner := uint32(2) // DWMWCP_ROUND
 	procDwmSetWindowAttributeW.Call(hwnd, 33, uintptr(unsafe.Pointer(&corner)), 4)
+	// Make the whole window semi-transparent (layered alpha) so the real desktop
+	// wallpaper faintly shows through the frosted-glass UI. Layered alpha works
+	// even in sessions where DWM Acrylic/Mica backdrops are unavailable.
+	const (
+		gwlExStyle    = ^uintptr(19) // GWL_EXSTYLE (-20)
+		wsExLayered   = 0x00080000
+		lwaAlpha      = 0x00000002
+		windowOpacity = 232 // 0..255, ~91% opaque: desktop wallpaper shows through faintly
+	)
+	exStyle, _, _ := procGetWindowLongPtrW.Call(hwnd, gwlExStyle)
+	exStyle |= wsExLayered
+	procSetWindowLongPtrW.Call(hwnd, gwlExStyle, exStyle)
+	procSetLayeredWindowAttributes.Call(hwnd, 0, windowOpacity, lwaAlpha)
 }
 
 // setMistWindowIcon applies the runtime-rendered ICO as small/large window

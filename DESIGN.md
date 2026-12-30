@@ -124,3 +124,11 @@ Replaced the plain DITING-style surfaces with real frosted glass and made the pa
 - The synthetic aurora washes are kept only as fallback: the real wallpaper now sits at `z-index: 0` under a light `--wallpaper-veil`. Glass panels have slightly higher opacity (light .56/.50/.54/.80, dark .60/.54/.58/.82) over the existing 20–40 px `backdrop-filter`, so the wallpaper is sharp in the 12 px gaps/margins and shows through panels as blurred frosted glass. Title bar and top bar share the neutral `--top-glass` so they stay in sync with the wallpaper and theme; the JS `--top-glass` accent override was removed. Accent tokens still come from the wallpaper palette.
 - Added `wallpaper_test.go` coverage for `/api/wallpaper/image` (auth 403, bytes + MIME, POST 405). Verified in the real WebView2 window in light and dark; `go vet` clean, full suite passes.
 - (Logo candidates with both cut-corner centerlines meeting at the dot centre were only rendered as a preview PNG; the logo in the app was not changed this round.)
+
+## 2026-12-30 · Real see-through desktop via layered-window opacity (current)
+
+- Reverted the direct wallpaper-image background: removed `/api/wallpaper/image`, its tests, CSP `blob:` and the frontend image loader. The page no longer embeds a system wallpaper image.
+- The borderless WebView2 window is now a Win32 layered window with `SetLayeredWindowAttributes(hwnd, 0, 232, LWA_ALPHA)` (~91 % opacity), so the real desktop shows through the whole window faintly (works even where DWM Acrylic/Mica is unavailable). Title bar, gaps and glass panels all pick up the real wallpaper behind the app.
+- In WebView2 the synthetic aurora backdrop is hidden (`body.webview::before{display:none}`); glass tokens are more transparent (light .40/.34/.48/.70, top .42; dark .44/.38/.52/.74, top .44). Accent tokens still come from the wallpaper palette.
+- Verified with real screen captures of the WebView2 window in light and dark themes: light = pale translucent glass with faint pink wallpaper shapes; dark = smoked glass with faint wallpaper contours; text remains readable. `go vet` clean, full tests pass.
+- (Logo candidate A refinement with both cut-corner centerlines meeting at the dot centre remains only in `D:\Labs\logo-candidates-preview.png`; not applied.)
