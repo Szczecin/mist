@@ -7,6 +7,20 @@ import (
 	"testing"
 )
 
+func TestTraySmallVariantGeometry(t *testing.T) {
+	small := trayGlyphSpecForSize(16)
+	normal := trayGlyphSpecForSize(32)
+	if small.gapR != traySmallKnockoutR || small.half != traySmallGlyphWidth/2 || small.dotR != traySmallDotRadius {
+		t.Fatalf("unexpected small tray spec: %+v", small)
+	}
+	if normal.gapR != trayKnockoutR || normal.half != trayGlyphWidth/2 || normal.dotR != trayDotRadius {
+		t.Fatalf("unexpected normal tray spec: %+v", normal)
+	}
+	if small.gapR-small.dotR <= normal.gapR-normal.dotR {
+		t.Fatalf("small icon ring %.2f should be wider than master ring %.2f", small.gapR-small.dotR, normal.gapR-normal.dotR)
+	}
+}
+
 func TestTrayICORendersLightTiles(t *testing.T) {
 	ico := makeTrayICO()
 	if len(ico) < 6+16*2 {

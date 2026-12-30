@@ -6,24 +6,41 @@ import (
 	"testing"
 )
 
-func TestMistWindowOpacityByTheme(t *testing.T) {
-	if got := mistWindowOpacity("light"); got != mistWindowOpacityLight {
-		t.Fatalf("light opacity = %d, want %d", got, mistWindowOpacityLight)
+func TestMistWindowOpacityByThemeAndGlass(t *testing.T) {
+	cases := []struct {
+		theme, glass string
+		want         byte
+	}{
+		{"light", "clear", mistWindowOpacityLightClear},
+		{"light", "standard", mistWindowOpacityLightStandard},
+		{"light", "solid", mistWindowOpacityLightSolid},
+		{"dark", "clear", mistWindowOpacityDarkClear},
+		{"dark", "standard", mistWindowOpacityDarkStandard},
+		{"dark", "solid", mistWindowOpacityDarkSolid},
+		{"light", "", mistWindowOpacityLightStandard}, // fallback = standard
 	}
-	if got := mistWindowOpacity("dark"); got != mistWindowOpacityDark {
-		t.Fatalf("dark opacity = %d, want %d", got, mistWindowOpacityDark)
+	for _, c := range cases {
+		if got := mistWindowOpacity(c.theme, c.glass); got != c.want {
+			t.Fatalf("opacity(%q,%q) = %d, want %d", c.theme, c.glass, got, c.want)
+		}
 	}
-	if got := mistWindowOpacity("anything-else"); got != mistWindowOpacityLight {
-		t.Fatalf("fallback opacity = %d, want light %d", got, mistWindowOpacityLight)
+	for _, g := range []string{"clear", "standard", "solid"} {
+		if mistWindowOpacity("light", g) >= mistWindowOpacity("dark", g) {
+			t.Fatalf("glass %q: light should be more transparent than dark", g)
+		}
 	}
-	if mistWindowOpacityLight >= mistWindowOpacityDark {
-		t.Fatalf("light opacity (%d) should be more transparent than dark (%d)", mistWindowOpacityLight, mistWindowOpacityDark)
+	if mistWindowOpacity("light", "clear") >= mistWindowOpacity("light", "standard") ||
+		mistWindowOpacity("light", "standard") >= mistWindowOpacity("light", "solid") {
+		t.Fatal("clear < standard < solid should hold")
 	}
-	if mistWindowApplyTheme("sepia") {
+	if mistWindowApplyAppearance("sepia", "standard") {
 		t.Fatal("invalid theme must be rejected")
 	}
-	if mistWindowApplyTheme("dark") {
-		t.Fatal("theme action must report unavailable without an open window")
+	if mistWindowApplyAppearance("dark", "bubble") {
+		t.Fatal("invalid glass strength must be rejected")
+	}
+	if mistWindowApplyAppearance("dark", "standard") {
+		t.Fatal("appearance action must report unavailable without an open window")
 	}
 }
 

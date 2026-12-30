@@ -19,6 +19,7 @@ const (
 	defaultTestTimeout     = 5
 	defaultTestConcurrency = 8
 	defaultTheme           = "light"
+	defaultGlass           = "standard"
 	defaultClashAPIPort    = 19097
 )
 
@@ -33,6 +34,7 @@ type StoredConfig struct {
 	TestTimeout     int    `json:"test_timeout"`
 	TestConcurrency int    `json:"test_concurrency"`
 	Theme           string `json:"theme"`
+	Glass           string `json:"glass"`
 	SystemProxy     bool   `json:"system_proxy"`
 
 	// Everything below is opt-in and off by default so the client stays quiet
@@ -263,6 +265,7 @@ func defaultConfig() StoredConfig {
 		TestTimeout:        defaultTestTimeout,
 		TestConcurrency:    defaultTestConcurrency,
 		Theme:              defaultTheme,
+		Glass:              defaultGlass,
 		Mode:               "global",
 		ClashAPIPort:       clashPort,
 		StealthFingerprint: stealthFingerprint,
@@ -277,6 +280,10 @@ func defaultConfig() StoredConfig {
 }
 
 func ptrStringSlice(s []string) *[]string { return &s }
+
+func validGlass(s string) bool {
+	return s == "clear" || s == "standard" || s == "solid"
+}
 
 func validStealthFingerprint(fp string) bool {
 	switch fp {
@@ -331,6 +338,9 @@ func normalizeConfig(cfg *StoredConfig) {
 	}
 	if cfg.Theme != "light" && cfg.Theme != "dark" && cfg.Theme != "system" {
 		cfg.Theme = defaultTheme
+	}
+	if !validGlass(cfg.Glass) {
+		cfg.Glass = defaultGlass
 	}
 	if cfg.Mode != "rule" && cfg.Mode != "direct" {
 		cfg.Mode = "global"

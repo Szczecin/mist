@@ -28,10 +28,24 @@ func TestDefaultConfigAndNormalize(t *testing.T) {
 	if got := tunRouteExcludeList(cfg); len(got) != len(defaultTunRouteExclude) {
 		t.Fatalf("unexpected default route exclusions: %v", got)
 	}
+	if cfg.Glass != defaultGlass {
+		t.Fatalf("default glass = %q, want %q", cfg.Glass, defaultGlass)
+	}
 
 	// Legacy configs lack the new TUN fields: normalize must fill them.
 	var legacy StoredConfig
 	normalizeConfig(&legacy)
+	if legacy.Glass != defaultGlass {
+		t.Fatalf("normalize did not fill default glass: %q", legacy.Glass)
+	}
+	legacy.Glass = "bubble"
+	normalizeConfig(&legacy)
+	if legacy.Glass != defaultGlass {
+		t.Fatalf("normalize did not reset invalid glass: %q", legacy.Glass)
+	}
+	if !validGlass("clear") || !validGlass("standard") || !validGlass("solid") || validGlass("") || validGlass("glass") {
+		t.Fatal("validGlass accepted or rejected the wrong values")
+	}
 	if !tunIPv6Enabled(legacy) || !tunAutoRouteEnabled(legacy) || legacy.TunStack != defaultTunStack || legacy.TunMTU != defaultTunMTU {
 		t.Fatalf("normalize did not fill TUN defaults: %+v", legacy)
 	}

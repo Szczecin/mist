@@ -108,6 +108,7 @@ type stateResponse struct {
 	TestTimeout     int                    `json:"test_timeout"`
 	TestConcurrency int                    `json:"test_concurrency"`
 	Theme           string                 `json:"theme"`
+	Glass           string                 `json:"glass"`
 	SystemProxy     bool                   `json:"system_proxy"`
 
 	Mode                  string            `json:"mode"`
@@ -187,6 +188,7 @@ func (a *App) stateLocked() stateResponse {
 		TestTimeout:           a.cfg.TestTimeout,
 		TestConcurrency:       a.cfg.TestConcurrency,
 		Theme:                 a.cfg.Theme,
+		Glass:                 a.cfg.Glass,
 		SystemProxy:           a.cfg.SystemProxy,
 		Mode:                  a.cfg.Mode,
 		RuleCount:             len(p.Rules),
@@ -472,6 +474,7 @@ type settingsRequest struct {
 	TestTimeout           int       `json:"test_timeout"`
 	TestConcurrency       int       `json:"test_concurrency"`
 	Theme                 string    `json:"theme"`
+	Glass                 string    `json:"glass"`
 	Tun                   bool      `json:"tun"`
 	ClashAPI              bool      `json:"clash_api"`
 	ClashAPIPort          int       `json:"clash_api_port"`
@@ -518,6 +521,16 @@ func (a *App) applySettings(req settingsRequest) error {
 	}
 	if req.Theme != "dark" && req.Theme != "light" && req.Theme != "system" {
 		return errors.New("invalid theme")
+	}
+	glass := strings.ToLower(strings.TrimSpace(req.Glass))
+	if glass == "" {
+		glass = a.cfg.Glass
+	}
+	if glass == "" {
+		glass = defaultGlass
+	}
+	if !validGlass(glass) {
+		return errors.New("glass must be clear, standard or solid")
 	}
 	if req.ClashAPIPort < 1024 || req.ClashAPIPort > 65535 {
 		return errors.New("Clash API port must be between 1024 and 65535")
@@ -584,6 +597,7 @@ func (a *App) applySettings(req settingsRequest) error {
 	a.cfg.TestTimeout = req.TestTimeout
 	a.cfg.TestConcurrency = req.TestConcurrency
 	a.cfg.Theme = req.Theme
+	a.cfg.Glass = glass
 	a.cfg.Tun = req.Tun
 	a.cfg.ClashAPI = req.ClashAPI
 	a.cfg.ClashAPIPort = req.ClashAPIPort
@@ -888,6 +902,7 @@ func (a *App) handleWindowAction(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Action string `json:"action"`
 		Theme  string `json:"theme"`
+		Glass  string `json:"glass"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeErr(w, http.StatusBadRequest, err)
@@ -895,7 +910,7 @@ func (a *App) handleWindowAction(w http.ResponseWriter, r *http.Request) {
 	}
 	ok := false
 	if req.Action == "theme" {
-		ok = mistWindowApplyTheme(req.Theme)
+		ok = mistWindowApplyAppearance(req.Theme, req.Glass)
 	} else {
 		ok = mistWindowAction(req.Action)
 	}

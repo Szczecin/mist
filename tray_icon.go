@@ -65,7 +65,37 @@ const (
 	trayDotRadius  = 4.2
 	trayKnockoutR  = 6.0
 	trayGlyphWidth = 5.4
+
+	// Small-size variant (16px tray entry): wider knockout ring, slightly
+	// heavier stroke and a hair larger dot so the dot stays separated from the
+	// strokes once a 40-unit viewBox is rasterised to 16 pixels.
+	traySmallDotRadius  = 4.4
+	traySmallKnockoutR  = 7.0
+	traySmallGlyphWidth = 6.0
 )
+
+// trayGlyphSpec holds the per-size rasterisation parameters of the logo mark.
+type trayGlyphSpec struct {
+	pts  [][2]float64
+	half float64
+	dotR float64
+	gapR float64
+	dotX float64
+	dotY float64
+}
+
+func trayGlyphSpecForSize(size int) trayGlyphSpec {
+	if size <= 24 {
+		return trayGlyphSpec{
+			pts: trayStrokeCenterline(), half: traySmallGlyphWidth / 2,
+			dotR: traySmallDotRadius, gapR: traySmallKnockoutR, dotX: trayDotX, dotY: trayDotY,
+		}
+	}
+	return trayGlyphSpec{
+		pts: trayStrokeCenterline(), half: trayGlyphWidth / 2,
+		dotR: trayDotRadius, gapR: trayKnockoutR, dotX: trayDotX, dotY: trayDotY,
+	}
+}
 
 func trayTileColor(vx, vy float64) [3]float64 {
 	const inset = 1.0 // 40 * 0.025
@@ -107,8 +137,9 @@ func renderTrayPNG(size int) []byte {
 	const ss = 4
 	w := size * ss
 	img := image.NewRGBA(image.Rect(0, 0, w, w))
-	pts := trayStrokeCenterline()
-	half := trayGlyphWidth / 2
+	spec := trayGlyphSpecForSize(size)
+	pts := spec.pts
+	half := spec.half
 
 	for py := 0; py < w; py++ {
 		for px := 0; px < w; px++ {
@@ -140,13 +171,13 @@ func renderTrayPNG(size int) []byte {
 				}
 			}
 			// knockout gap following the dot outline (cuts the stroke)
-			dDot := math.Hypot(vx-trayDotX, vy-trayDotY)
-			if dDot <= trayKnockoutR {
+			dDot := math.Hypot(vx-spec.dotX, vy-spec.dotY)
+			if dDot <= spec.gapR {
 				col = trayTileColor(vx, vy)
 				col = blendRGB(col, [3]float64{1, 1, 1}, sheen*0.12)
 			}
 			// ink dot in the top-right corner
-			if dDot <= trayDotRadius {
+			if dDot <= spec.dotR {
 				col = trayInk
 			}
 			i := img.PixOffset(px, py)

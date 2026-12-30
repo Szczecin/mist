@@ -229,9 +229,8 @@ func makeMistWindowBorderless(hwnd uintptr) {
 	corner := uint32(2) // DWMWCP_ROUND
 	procDwmSetWindowAttributeW.Call(hwnd, 33, uintptr(unsafe.Pointer(&corner)), 4)
 	// Make the whole window semi-transparent (layered alpha) so the real
-	// desktop shows through the frosted-glass UI. Light theme is a clear glass
-	// sheet; dark theme is slightly more opaque so white text stays crisp over
-	// bright wallpapers.
+	// desktop shows through the frosted-glass UI. The exact opacity depends on
+	// theme and glass strength (see mistWindowOpacity).
 	const (
 		gwlExStyle  = ^uintptr(19) // GWL_EXSTYLE (-20)
 		wsExLayered = 0x00080000
@@ -240,27 +239,54 @@ func makeMistWindowBorderless(hwnd uintptr) {
 	exStyle, _, _ := procGetWindowLongPtrW.Call(hwnd, gwlExStyle)
 	exStyle |= wsExLayered
 	procSetWindowLongPtrW.Call(hwnd, gwlExStyle, exStyle)
-	procSetLayeredWindowAttributes.Call(hwnd, 0, uintptr(mistWindowOpacityLight), lwaAlpha)
+	procSetLayeredWindowAttributes.Call(hwnd, 0, uintptr(mistWindowOpacity("light", defaultGlass)), lwaAlpha)
 }
 
+// 0..255 window opacity for the layered Mist window. Higher means less
+// see-through and crisper text/buttons. Dark theme is always a bit more opaque
+// so white text holds contrast over bright wallpapers.
 const (
-	// 0..255 window opacity for the layered Mist window.
-	mistWindowOpacityLight = 198 // ~78% opaque
-	mistWindowOpacityDark  = 214 // ~84% opaque
+	mistWindowOpacityLightClear    = 196 // ~77% opaque
+	mistWindowOpacityDarkClear     = 210 // ~82% opaque
+	mistWindowOpacityLightStandard = 214 // ~84% opaque
+	mistWindowOpacityDarkStandard  = 226 // ~89% opaque
+	mistWindowOpacityLightSolid    = 230 // ~90% opaque
+	mistWindowOpacityDarkSolid     = 240 // ~94% opaque
 )
 
-func mistWindowOpacity(theme string) byte {
-	if theme == "dark" {
-		return mistWindowOpacityDark
+func mistWindowOpacity(theme, glass string) byte {
+	dark := theme == "dark"
+	switch glass {
+	case "clear":
+		if dark {
+			return mistWindowOpacityDarkClear
+		}
+		return mistWindowOpacityLightClear
+	case "solid":
+		if dark {
+			return mistWindowOpacityDarkSolid
+		}
+		return mistWindowOpacityLightSolid
+	default: // standard
+		if dark {
+			return mistWindowOpacityDarkStandard
+		}
+		return mistWindowOpacityLightStandard
 	}
-	return mistWindowOpacityLight
 }
 
-// mistWindowApplyTheme updates the layered-window opacity when the page
-// switches between the light and dark glass themes.
-func mistWindowApplyTheme(theme string) bool {
+// mistWindowApplyAppearance updates the layered-window opacity when the page
+// switches theme or glass strength (clear / standard / solid).
+func mistWindowApplyAppearance(theme, glass string) bool {
 	theme = strings.ToLower(strings.TrimSpace(theme))
 	if theme != "light" && theme != "dark" {
+		return false
+	}
+	glass = strings.ToLower(strings.TrimSpace(glass))
+	if glass == "" {
+		glass = defaultGlass
+	}
+	if !validGlass(glass) {
 		return false
 	}
 	mistWin.mu.Lock()
@@ -269,7 +295,7 @@ func mistWindowApplyTheme(theme string) bool {
 	if hwnd == 0 {
 		return false
 	}
-	procSetLayeredWindowAttributes.Call(hwnd, 0, uintptr(mistWindowOpacity(theme)), 0x00000002)
+	procSetLayeredWindowAttributes.Call(hwnd, 0, uintptr(mistWindowOpacity(theme, glass)), 0x00000002)
 	return true
 }
 
